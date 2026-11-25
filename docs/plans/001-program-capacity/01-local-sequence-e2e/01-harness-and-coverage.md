@@ -77,7 +77,7 @@ Set the broker address before boot. Set `KAFKA_BROKERS` to `${container.getHost(
 
 ### Dependencies
 
-`@testcontainers/kafka` `12.2.1` and `kafkajs` `2.2.4` are already exact entries in `devDependencies`. Leave both where they are.
+Install `@testcontainers/kafka` `12.2.1` and `kafkajs` `2.2.4` as exact `devDependencies` when this harness is added. Keep `kafkajs` out of `dependencies`. They are not installed yet: nothing imports them, and Knip rejects unused dependencies.
 
 ### Reads from the app
 
