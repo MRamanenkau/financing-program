@@ -21,12 +21,14 @@ The API signs and verifies access tokens, but it does not run an identity provid
 
 ### Resource Ownership
 
-Authentication says who is calling; it does not say which records that caller may touch. Every todo has an owner (`userId`), and `TodosService` checks it on read, update and delete.
+Authentication says who is calling; it does not say which records that caller may touch. When a domain record has an owner, the service that loads it must compare that owner with the authenticated `userId` before returning or changing it.
 
-- A todo owned by another user is reported as 404 `TODO_NOT_FOUND`, the same answer as for a todo that does not exist. A 403 would confirm that the id exists and let an attacker enumerate other users' records.
+- A record owned by another user is reported as the same not-found error as a missing record. A 403 would confirm that the id exists and let an attacker enumerate other users' records.
 - The check lives in the service, not in the controller, so every caller of the service gets it. The controller only passes the authenticated `userId`.
-- `GET /todos/:id` reads the per-todo cache entry first. The cached value carries `userId`, and it is compared with the caller after the hit; a mismatch is a 404 and nothing is written to the cache. Checking only on a cache miss would let user B read user A's cached todo.
-- `PATCH` and `DELETE` load the todo from the database (not from the cache, which could be stale) and compare the owner before any write or cache invalidation.
+- Cached entries that include an owner id must be compared with the caller after a hit; a mismatch is a not-found response and nothing is written to the cache.
+- Writes load the record from the database (not from a possibly stale cache) and compare the owner before any write or cache invalidation.
+
+Program capacity endpoints in [docs/requirements.md](../docs/requirements.md) currently allow any authenticated caller; finer program-level authorization is out of scope until an approved plan says otherwise.
 
 ## Request Validation
 
@@ -68,9 +70,13 @@ DTOs can be used to ensure that only explicitly allowed fields are returned.
 Example:
 
 ```typescript
-return plainToInstance(TodoResponseDto, created, {
-  excludeExtraneousValues: true,
-});
+return plainToInstance(
+  MeResponseDto,
+  { userId },
+  {
+    excludeExtraneousValues: true,
+  },
+);
 ```
 
 This prevents accidental exposure of internal fields.

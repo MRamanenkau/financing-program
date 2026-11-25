@@ -6,8 +6,9 @@ import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import packageJson from '../package.json';
 
 // Fixed values keep docs/openapi.json independent of APP_NAME and APP_DESCRIPTION in the environment
-const API_TITLE = 'Prod Forge Todo API';
-const API_DESCRIPTION = 'REST API of the Prod Forge todo list';
+const API_TITLE = 'Financing Capacity API';
+const API_DESCRIPTION =
+  'Program capacity shell for invoice reservation. Capacity endpoints are specified and not implemented yet.';
 
 export const createOpenApiDocument = (app: INestApplication): OpenAPIObject => {
   const swaggerOptions = new DocumentBuilder()

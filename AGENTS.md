@@ -1,5 +1,11 @@
 # Project Guidelines
 
+## Domain
+
+This repository is the financing capacity shell. The accepted domain is program capacity, invoice reservation and release, treasury Kafka (inbound bulk reconciliation, outbound letters via an outbox), currency conversion, and inbox deduplication. Those rules live in `docs/requirements.md` as accepted context. Do not implement them until a later plan in `docs/plans/` is approved. Do not reintroduce the removed Todo API or client-log intake.
+
+---
+
 ## Important
 
 - Write production-ready code
@@ -151,6 +157,7 @@ Never edit generated code manually.
 Agent reference docs live in `docs/`; the human guide lives in `guide/`:
 
 - `docs/goal.md` — what the project is and what it must achieve
+- `docs/requirements.md` — accepted financing capacity context; not an implementation plan
 - `docs/architecture/` — layers, modules, request lifecycle, observability (`overview.md`), endpoints, envelope and error codes (`api.md`), Prisma models, indexes and migrations (`data-schema.md`), how to add a feature, endpoint or migration (`patterns.md`)
 - `docs/commands.md` — setup, environment variables, running, testing, linting, Docker, release, commit convention
 - `docs/openapi.json` — the committed HTTP contract, regenerated with `npm run openapi:export`, never edited by hand

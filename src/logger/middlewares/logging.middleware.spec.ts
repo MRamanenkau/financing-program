@@ -61,7 +61,7 @@ describe('loggingMiddleware', () => {
       const middleware = loggingMiddleware(makeConfig(), logger as unknown as LoggerService);
       const body = { email: 'a@b.c', password: 'secret' };
 
-      middleware(makeReq('/api/todos?email=a@b.c', 'POST', body), {} as Response, jest.fn());
+      middleware(makeReq('/api/me?email=a@b.c', 'POST', body), {} as Response, jest.fn());
 
       const [entry] = logger.log.mock.calls[0] as [Record<string, unknown>];
 
@@ -77,14 +77,14 @@ describe('loggingMiddleware', () => {
       const next = jest.fn() as NextFunction;
       const middleware = loggingMiddleware(makeConfig(), logger as unknown as LoggerService);
 
-      middleware(makeReq('/api/todos', 'POST', { title: 'test' }), {} as Response, next);
+      middleware(makeReq('/api/me', 'POST', { userId: 'test' }), {} as Response, next);
 
       expect(logger.log).toHaveBeenCalledWith(
         expect.objectContaining({
           ctx: 'loggingMiddleware',
           method: 'POST',
           msg: 'Request income',
-          path: '/api/todos',
+          path: '/api/me',
         }),
       );
     });
@@ -94,7 +94,7 @@ describe('loggingMiddleware', () => {
       const next = jest.fn() as NextFunction;
       const middleware = loggingMiddleware(makeConfig(), logger as unknown as LoggerService);
 
-      middleware(makeReq('/api/todos'), {} as Response, next);
+      middleware(makeReq('/api/me'), {} as Response, next);
 
       expect(next).toHaveBeenCalled();
     });
@@ -102,12 +102,12 @@ describe('loggingMiddleware', () => {
     it('passes the body only to the debug log', () => {
       const logger = makeLogger();
       const middleware = loggingMiddleware(makeConfig(), logger as unknown as LoggerService);
-      const body = { title: 'test' };
+      const body = { userId: 'test' };
 
-      middleware(makeReq('/api/todos', 'POST', body), {} as Response, jest.fn());
+      middleware(makeReq('/api/me', 'POST', body), {} as Response, jest.fn());
 
       expect(logger.debug).toHaveBeenCalledWith(
-        expect.objectContaining({ method: 'POST', path: '/api/todos', req: { body } }),
+        expect.objectContaining({ method: 'POST', path: '/api/me', req: { body } }),
       );
     });
   });

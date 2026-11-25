@@ -55,7 +55,7 @@ describe('HealthUpdateMiddleware', () => {
     });
 
     it('does not call updateMetrics for arbitrary paths', async () => {
-      const req = { path: '/api/todos' } as Request;
+      const req = { path: '/api/me' } as Request;
       const next = jest.fn() as NextFunction;
 
       await middleware.use(req, {} as Response, next);

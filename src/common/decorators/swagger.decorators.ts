@@ -1,19 +1,11 @@
 import type { Type } from '@nestjs/common';
 
-import { applyDecorators, HttpStatus } from '@nestjs/common';
-import {
-  ApiBearerAuth,
-  ApiExtraModels,
-  ApiOkResponse,
-  ApiOperation,
-  ApiResponse,
-  getSchemaPath,
-} from '@nestjs/swagger';
+import { applyDecorators } from '@nestjs/common';
+import { ApiBearerAuth, ApiOkResponse, ApiOperation, ApiResponse, getSchemaPath } from '@nestjs/swagger';
 
 import type { BaseError } from '../../error-handler/errors/_base.error';
 
 import { ApiErrorDto } from '../../shared/dtos/errors.dto';
-import { PaginatedResponseDto, PaginationMetaDto } from '../../shared/dtos/pagination.dto';
 
 type ErrorClass = Type<BaseError<unknown>> & {
   code: string;
@@ -32,39 +24,6 @@ type SwaggerOptions = {
   description: string;
   metaModel?: Type;
   title: string;
-};
-
-export const ApiPaginated = (
-  model: Type,
-  { access, description, metaModel = PaginationMetaDto, title }: SwaggerOptions,
-): ClassDecorator & MethodDecorator => {
-  const summary = `${title}${access ? ' 🔒' : ''}`;
-
-  return applyDecorators(
-    access ? ApiBearerAuth('access-token') : ApiBearerAuth('none'),
-    ApiOperation({ summary }),
-    ApiExtraModels(PaginatedResponseDto, PaginationMetaDto, ApiErrorDto, model, metaModel),
-    ApiOkResponse({
-      description,
-      schema: {
-        allOf: [
-          { $ref: getSchemaPath(PaginatedResponseDto) },
-          {
-            properties: {
-              data: {
-                items: { $ref: getSchemaPath(model) },
-                type: 'array',
-              },
-
-              meta: {
-                $ref: getSchemaPath(metaModel),
-              },
-            },
-          },
-        ],
-      },
-    }),
-  );
 };
 
 export const ApiOk = (
@@ -99,19 +58,6 @@ export const ApiOk = (
       schema: {
         allOf,
       },
-    }),
-  );
-};
-
-export const ApiEmpty = ({ access, description, title }: SwaggerOptions): ClassDecorator & MethodDecorator => {
-  const summary = `${title}${access ? ' 🔒' : ''}`;
-
-  return applyDecorators(
-    access ? ApiBearerAuth('access-token') : ApiBearerAuth('none'),
-    ApiOperation({ summary }),
-    ApiResponse({
-      description,
-      status: HttpStatus.NO_CONTENT,
     }),
   );
 };

@@ -41,7 +41,7 @@ describe('UnifiedResponseInterceptor', () => {
     });
 
     it('sets NO_CONTENT status and returns void for empty object', async () => {
-      const { ctx, res } = makeContext('/api/todos');
+      const { ctx, res } = makeContext('/api/me');
 
       const result = await firstValueFrom(interceptor.intercept(ctx, makeHandler({})));
 
@@ -50,7 +50,7 @@ describe('UnifiedResponseInterceptor', () => {
     });
 
     it('returns void for null data', async () => {
-      const { ctx, res } = makeContext('/api/todos');
+      const { ctx, res } = makeContext('/api/me');
 
       const result = await firstValueFrom(interceptor.intercept(ctx, makeHandler(null)));
 
@@ -59,7 +59,7 @@ describe('UnifiedResponseInterceptor', () => {
     });
 
     it('returns void for undefined data', async () => {
-      const { ctx, res } = makeContext('/api/todos');
+      const { ctx, res } = makeContext('/api/me');
 
       const result = await firstValueFrom(interceptor.intercept(ctx, makeHandler(undefined)));
 
@@ -70,7 +70,7 @@ describe('UnifiedResponseInterceptor', () => {
 
   describe('positive cases', () => {
     it('wraps response in data property', async () => {
-      const { ctx } = makeContext('/api/todos');
+      const { ctx } = makeContext('/api/me');
       const data = { id: '1', title: 'Test' };
 
       const result = await firstValueFrom(interceptor.intercept(ctx, makeHandler(data)));
@@ -79,7 +79,7 @@ describe('UnifiedResponseInterceptor', () => {
     });
 
     it('extracts meta and data when meta present', async () => {
-      const { ctx } = makeContext('/api/todos');
+      const { ctx } = makeContext('/api/me');
       const responseData = { data: [{ id: '1' }], meta: { total: 1 } };
 
       const result = await firstValueFrom(interceptor.intercept(ctx, makeHandler(responseData)));
@@ -88,7 +88,7 @@ describe('UnifiedResponseInterceptor', () => {
     });
 
     it('wraps non-data-keyed objects in data', async () => {
-      const { ctx } = makeContext('/api/todos');
+      const { ctx } = makeContext('/api/me');
       const payload = { name: 'test', value: 42 };
 
       const result = await firstValueFrom(interceptor.intercept(ctx, makeHandler(payload)));
@@ -106,7 +106,7 @@ describe('UnifiedResponseInterceptor', () => {
     });
 
     it('uses data property directly when response has data but no meta', async () => {
-      const { ctx } = makeContext('/api/todos');
+      const { ctx } = makeContext('/api/me');
       const payload = { data: [{ id: '1' }] };
 
       const result = await firstValueFrom(interceptor.intercept(ctx, makeHandler(payload)));
@@ -115,7 +115,7 @@ describe('UnifiedResponseInterceptor', () => {
     });
 
     it('wraps non-data sub-object when meta is present but data property is absent', async () => {
-      const { ctx } = makeContext('/api/todos');
+      const { ctx } = makeContext('/api/me');
       const payload = { items: [{ id: '1' }], meta: { total: 1 } };
 
       const result = await firstValueFrom(interceptor.intercept(ctx, makeHandler(payload)));

@@ -183,6 +183,7 @@ npm run test:watch         # Unit tests in watch mode
 npm run test:debug         # Unit tests in band with the Node inspector
 npm run test:e2e           # E2E tests (Testcontainers)
 npm run test:e2e:cov       # E2E with coverage
+npm run test:e2e:flow      # Capacity local-sequence e2e (PostgreSQL, Redis, Kafka)
 npm run test:load          # k6 smoke test (load/k6-smoke.js; needs k6)
 
 # Tokens
@@ -200,13 +201,10 @@ Located co-located with source files as `*.spec.ts`. Run with Jest + ts-jest.
 ```bash
 npm test
 # Run a single file:
-npm test -- src/features/todos/todos.service.spec.ts
+npm test -- src/features/users/users.service.spec.ts
 ```
 
-Test mocks are shared from `src/mocks/`:
-
-- `prismaMock` — fakes all Prisma model methods
-- `cacheStorageMock` — fakes all `CacheStorage` methods
+Put shared test mocks under `src/mocks/` when more than one spec needs the same fake.
 
 ### E2E tests
 
@@ -215,6 +213,8 @@ Located in `test/`. Use `@testcontainers/postgresql` and `@testcontainers/redis`
 ```bash
 npm run test:e2e
 ```
+
+`npm run test:e2e:flow` is a separate Jest run (`test/setup/jest-flow-e2e.json`). It starts PostgreSQL, Redis, and a Kafka container, then runs only `test/capacity-flow.e2e-spec.ts`. The suite walks the pending-approval local sequence (submit, applications list, invoice decision, blocked second release, letters with token `userId`). It is not part of `npm run test:e2e`. Coverage contract: [docs/plans/001-program-capacity/01-local-sequence-e2e/01-harness-and-coverage.md](./plans/001-program-capacity/01-local-sequence-e2e/01-harness-and-coverage.md).
 
 ### Load tests
 

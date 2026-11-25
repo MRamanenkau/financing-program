@@ -1,5 +1,4 @@
 import { prisma } from '../prisma';
-import { createTodos } from './create-todos/create-todos.seed';
 import { creteUsers } from './create-users/create-users.seed';
 
 async function main(): Promise<void> {
@@ -14,7 +13,6 @@ async function main(): Promise<void> {
       break;
     default:
       await creteUsers();
-      await createTodos();
   }
 }
 

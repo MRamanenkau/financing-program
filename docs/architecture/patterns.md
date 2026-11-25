@@ -1,6 +1,6 @@
 # Patterns
 
-How to add code so it matches the existing structure. The reference implementation is the todos feature: `src/api/todos/` (transport) and `src/features/todos/` (business logic). Commands are in [../commands.md](../commands.md).
+How to add code so it matches the existing structure. The platform reference is auth and users: `src/api/auth/` (transport) and `src/features/users/` (business logic). The authenticated probe is `src/api/me/`. Capacity features must follow [../requirements.md](../requirements.md) and an approved plan in `docs/plans/` before implementation. Commands are in [../commands.md](../commands.md).
 
 ## Adding a New Feature
 
@@ -8,7 +8,7 @@ Follow this sequence to stay consistent with existing patterns.
 
 ### 1. Domain errors
 
-Create `src/error-handler/errors/<feature>.errors.ts` (the todos feature uses `todo.errors.ts`):
+Create `src/error-handler/errors/<feature>.errors.ts` (auth uses `user.errors.ts`):
 
 ```ts
 export class FeatureNotFoundError extends BaseError<{ id: string }> {
@@ -117,7 +117,7 @@ Import the new `FeatureModule` in `src/app.module.ts`.
 
 ### 10. Tests and contract
 
-- Unit tests: a co-located `*.spec.ts` next to the controller, service, repository, mapper and cache queries, with negative cases first (`AGENTS.md`, "Test Structure"). Shared mocks are in `src/mocks/`.
+- Unit tests: a co-located `*.spec.ts` next to the controller, service, repository, mapper and cache queries, with negative cases first (`AGENTS.md`, "Test Structure"). Put shared mocks under `src/mocks/` when more than one spec needs them.
 - E2E tests: `test/<feature>.e2e-spec.ts`.
 - HTTP contract: run `npm run openapi:export` and commit `docs/openapi.json`; `npm run openapi:check` (CI) and `test/openapi.e2e-spec.ts` fail when it is out of date. Update [api.md](api.md) in the same change.
 

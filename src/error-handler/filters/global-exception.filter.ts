@@ -47,8 +47,7 @@ export class GlobalExceptionFilter implements ExceptionFilter {
       }
 
       Sentry.captureException(exception, {
-        // No request body and no query string: both can hold personal data (the login body carries the email,
-        // the todo search carries free text)
+        // No request body and no query string: both can hold personal data (the login body carries the email)
         extra: {
           params: req.params,
           path: req.path,

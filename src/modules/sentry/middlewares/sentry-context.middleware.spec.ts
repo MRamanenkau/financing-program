@@ -16,7 +16,7 @@ describe('sentryContextMiddleware', () => {
 
   describe('negative cases', () => {
     it('never sends the query string to Sentry', () => {
-      const req = { method: 'GET', path: '/api/v1/todos', url: '/api/v1/todos?search=private' } as Request;
+      const req = { method: 'GET', path: '/api/v1/me', url: '/api/v1/me?search=private' } as Request;
 
       sentryContextMiddleware()(req, {} as Response, jest.fn() as NextFunction);
 
@@ -26,7 +26,7 @@ describe('sentryContextMiddleware', () => {
 
   describe('positive cases', () => {
     it('sets traceId tag and request context with the path', () => {
-      const req = { method: 'GET', path: '/api/todos', url: '/api/todos' } as Request;
+      const req = { method: 'GET', path: '/api/me', url: '/api/me' } as Request;
       const next = jest.fn() as NextFunction;
 
       sentryContextMiddleware()(req, {} as Response, next);
@@ -34,7 +34,7 @@ describe('sentryContextMiddleware', () => {
       expect(Sentry.setTag).toHaveBeenCalledWith('traceId', expect.any(String));
       expect(Sentry.setContext).toHaveBeenCalledWith('request', {
         method: 'GET',
-        path: '/api/todos',
+        path: '/api/me',
       });
     });
 

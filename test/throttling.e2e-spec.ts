@@ -9,7 +9,7 @@ import request from 'supertest';
 import { AppModule } from '../src/app.module';
 import { appSetup } from '../src/app.setup';
 
-const TODOS_URL = '/api/v1/todos';
+const ME_URL = '/api/v1/me';
 const THROTTLE_LIMIT = 3;
 // Seeded users no other e2e file authenticates as, so their buckets stay untouched.
 const THROTTLED_USER_ID = 'f870a1dd-3814-42e9-8175-99cd507873ab';
@@ -26,8 +26,7 @@ describe('Throttling (e2e)', () => {
   let app: INestApplication<App>;
   let server: App;
 
-  const getTodos = (token: string): request.Test =>
-    request(server).get(TODOS_URL).set('Authorization', `Bearer ${token}`);
+  const getMe = (token: string): request.Test => request(server).get(ME_URL).set('Authorization', `Bearer ${token}`);
 
   beforeAll(async () => {
     process.env.THROTTLE_LIMIT = String(THROTTLE_LIMIT);
@@ -51,10 +50,10 @@ describe('Throttling (e2e)', () => {
       const token = issueToken(THROTTLED_USER_ID);
 
       for (let i = 0; i < THROTTLE_LIMIT; i++) {
-        await getTodos(token).expect(200);
+        await getMe(token).expect(200);
       }
 
-      const res = await getTodos(token);
+      const res = await getMe(token);
 
       expect(res.status).toBe(429);
       expect(res.headers['retry-after']).toBeDefined();
@@ -78,7 +77,7 @@ describe('Throttling (e2e)', () => {
       const token = issueToken(SECOND_USER_ID);
 
       for (let i = 0; i < THROTTLE_LIMIT; i++) {
-        await getTodos(token).expect(200);
+        await getMe(token).expect(200);
       }
     });
   });

@@ -1,0 +1,130 @@
+<!-- cspell:ignore VARCHAR SMALLINT -->
+**Status:** ⏸ hold · **Version:** unscheduled · **Date:** 2026-11-25 · **Modules:** `src/features/bulk-intake`, `src/error-handler`, `database-manager` (proposed model only; the owner lands the migration)
+
+# Specification: Invoice decision intake
+
+## Intent
+
+Define how the service stores one treasury invoice decision without changing the program position until apply runs. Applying the decision is specification 09. Consume, order, offset acknowledgement, and the poison path are specification 06. File name retained for links; subject is no longer bulk parts. This document adds no HTTP route. It is not permission to build.
+
+## Requirements covered
+
+- **FR-33.** Each inbound message is one invoice decision for one program. It names the message id, the program, the invoice, and whether the decision is `approved` or `rejected`.
+- **FR-34.** The service receives from Kafka one invoice decision per message.
+- **FR-35 (intake half).** An inbound message is stored even when the program or pending work is unknown; apply decides skip.
+- **FR-37 (intake half).** A redelivery of the same message id stores nothing new.
+- **NFR-27.** Each inbound message decides one invoice. Parts, bulks, and watermarks are not used.
+
+## Out of scope
+
+- Applying the decision, converting amounts, and moving capacity (specification 09).
+- Fixed-limit rules (specification 07).
+- Consume, ordering, offset acknowledgement, and the poison record for undecodable payloads (specification 06).
+- Application and release submits and outbound letters (specifications 03, 04, 05).
+- Invoice approval, advance rates, interest, a live FX provider, per-program permissions, and paying the supplier.
+- OIDC authentication (plan 003 remains on hold).
+- The removed Todo API and client-log intake.
+- Landing a migration file. An agent does not land migration files.
+
+## Depends on
+
+- The closed Decisions table in [docs/requirements.md](../../../requirements.md).
+- [06-inbound-inbox.md](./06-inbound-inbox.md) for the envelope, inbox row, ack, and poison path.
+- [03-reservation.md](./03-reservation.md) and [04-release.md](./04-release.md) for pending application and pending release rows that apply will match.
+- [09-bulk-application.md](./09-bulk-application.md) for apply after a successful store.
+
+## Model
+
+### Decision record
+
+Stored as the inbox payload from specification 06:
+
+| Field | Required | Meaning |
+| --- | --- | --- |
+| `messageId` | yes | Duplicate key. |
+| `programId` | yes | Program. |
+| `type` | yes | `invoice_decision`. |
+| `invoiceId` | yes | Invoice. |
+| `decision` | yes | `approved` or `rejected`. |
+| `subject` | yes | `application` or `release`. |
+| `repaymentId` | when `subject` is `release` | Matches the pending release. |
+
+No `bulkId`, `partIndex`, `partCount`, `watermark`, `revision`, `limit`, `reservedTotal`, or `lines`.
+
+### Store outcome
+
+| Outcome | When | Position |
+| --- | --- | --- |
+| Stored | New message id, decodable `invoice_decision` | Unchanged |
+| Duplicate | Known message id | Unchanged |
+| Poison | Undecodable or wrong type | Unchanged (specification 06) |
+
+Storing never locks the program for capacity and never updates reserved or available.
+
+## Operations
+
+### Store decision
+
+After specification 06 has validated the envelope shape:
+
+1. Persist the inbox row with `appliedAt` null.
+2. Do not open or close applications, reservations, or releases.
+3. Do not read or write program balance columns.
+4. Return control to apply (specification 09).
+
+## Rules
+
+- **R-1 (FR-33, FR-34, NFR-27).** One invoice decision per stored message. No multi-part bulk.
+- **R-2.** Store leaves the program position unchanged.
+- **R-3 (FR-37).** Redelivery inserts nothing.
+- **R-4.** `subject` and `decision` must be the enums above; otherwise poison via specification 06.
+- **R-5.** A release decision without `repaymentId` is poison.
+
+## Contracts
+
+Kafka value example (application):
+
+```json
+{
+  "messageId": "msg-001",
+  "programId": "local-fixture",
+  "type": "invoice_decision",
+  "invoiceId": "inv-1001",
+  "decision": "approved",
+  "subject": "application"
+}
+```
+
+Kafka value example (release):
+
+```json
+{
+  "messageId": "msg-002",
+  "programId": "local-fixture",
+  "type": "invoice_decision",
+  "invoiceId": "inv-1001",
+  "decision": "approved",
+  "subject": "release",
+  "repaymentId": "repay-1"
+}
+```
+
+## Acceptance criteria
+
+- **AC-1.** Store does not change limit, reserved, or available.
+- **AC-2.** Payload with bulk fields is not a valid decision; unknown extra fields may be ignored by validation pipe rules chosen later, but missing required fields are poison.
+- **AC-3.** Duplicate `messageId` stores nothing.
+
+## Open questions
+
+None.
+
+## Decisions
+
+| Decision | Choice | Date |
+| --- | --- | --- |
+| Replace bulk intake | One invoice decision per message. | 2026-11-25 |
+
+## Agent's calls (to check)
+
+- **AC-1.** `subject` is `application` or `release`; `decision` is `approved` or `rejected`.

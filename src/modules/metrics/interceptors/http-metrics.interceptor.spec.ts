@@ -21,15 +21,15 @@ jest.mock('@prometheus-io/client', () => ({
 }));
 
 import { Prisma } from '../../../../database-manager/generated/client';
-import { TodoNotFoundError } from '../../../error-handler/errors/todo.errors';
+import { UserNotFoundError } from '../../../error-handler/errors/user.errors';
 import { RequestContext } from '../../../logger/context/request-context';
 import { HttpMetricsInterceptor } from './http-metrics.interceptor';
 
 const makeContext = (
   method = 'GET',
-  route = '/api/v1/todos/:id',
+  route = '/api/v1/me/:id',
   statusCode = 200,
-  path = '/api/v1/todos/42',
+  path = '/api/v1/me/42',
 ): ExecutionContext =>
   ({
     switchToHttp: jest.fn().mockReturnValue({
@@ -48,13 +48,13 @@ describe('HttpMetricsInterceptor', () => {
 
   describe('negative cases', () => {
     it('records the error status once and rethrows when the handler throws', async () => {
-      const error = new TodoNotFoundError('42');
+      const error = new UserNotFoundError('42');
       const handler: CallHandler = { handle: jest.fn().mockReturnValue(throwError(() => error)) };
 
       await expect(lastValueFrom(interceptor.intercept(makeContext(), handler))).rejects.toBe(error);
 
       expect(mockCounterLabels).toHaveBeenCalledTimes(1);
-      expect(mockCounterLabels).toHaveBeenCalledWith('GET', '/api/v1/todos/:id', '404');
+      expect(mockCounterLabels).toHaveBeenCalledWith('GET', '/api/v1/me/:id', '404');
       expect(mockCounterInc).toHaveBeenCalledTimes(1);
       expect(mockDurationObserve).toHaveBeenCalledTimes(1);
     });
@@ -74,7 +74,7 @@ describe('HttpMetricsInterceptor', () => {
 
       await expect(lastValueFrom(interceptor.intercept(makeContext(), handler))).rejects.toBe(error);
 
-      expect(mockCounterLabels).toHaveBeenCalledWith('GET', '/api/v1/todos/:id', '404');
+      expect(mockCounterLabels).toHaveBeenCalledWith('GET', '/api/v1/me/:id', '404');
     });
 
     it('labels a 5xx HttpException with 500 like the exception filter', async () => {
@@ -83,7 +83,7 @@ describe('HttpMetricsInterceptor', () => {
 
       await expect(lastValueFrom(interceptor.intercept(makeContext(), handler))).rejects.toBe(error);
 
-      expect(mockCounterLabels).toHaveBeenCalledWith('GET', '/api/v1/todos/:id', '500');
+      expect(mockCounterLabels).toHaveBeenCalledWith('GET', '/api/v1/me/:id', '500');
     });
 
     it('labels the Terminus 503 of a health route with 503 like the exception filter responds', async () => {
@@ -103,7 +103,7 @@ describe('HttpMetricsInterceptor', () => {
 
       await expect(lastValueFrom(interceptor.intercept(makeContext(), handler))).rejects.toBe(error);
 
-      expect(mockCounterLabels).toHaveBeenCalledWith('GET', '/api/v1/todos/:id', '418');
+      expect(mockCounterLabels).toHaveBeenCalledWith('GET', '/api/v1/me/:id', '418');
     });
 
     it('uses 500 as fallback status when the error has no status', async () => {
@@ -111,7 +111,7 @@ describe('HttpMetricsInterceptor', () => {
 
       await expect(lastValueFrom(interceptor.intercept(makeContext(), handler))).rejects.toThrow('no status');
 
-      expect(mockCounterLabels).toHaveBeenCalledWith('GET', '/api/v1/todos/:id', '500');
+      expect(mockCounterLabels).toHaveBeenCalledWith('GET', '/api/v1/me/:id', '500');
     });
 
     it('uses unknown route when the route path is empty and there is no base url', async () => {
@@ -134,13 +134,13 @@ describe('HttpMetricsInterceptor', () => {
       const handler: CallHandler = { handle: jest.fn().mockReturnValue(of({ id: 1 })) };
 
       await expect(
-        lastValueFrom(interceptor.intercept(makeContext('GET', '/api/v1/todos/:id', 201), handler)),
+        lastValueFrom(interceptor.intercept(makeContext('GET', '/api/v1/me/:id', 201), handler)),
       ).resolves.toEqual({
         id: 1,
       });
 
       expect(mockCounterLabels).toHaveBeenCalledTimes(1);
-      expect(mockCounterLabels).toHaveBeenCalledWith('GET', '/api/v1/todos/:id', '201');
+      expect(mockCounterLabels).toHaveBeenCalledWith('GET', '/api/v1/me/:id', '201');
       expect(mockCounterInc).toHaveBeenCalledTimes(1);
       expect(mockDurationObserve).toHaveBeenCalledTimes(1);
       expect(mockInFlight.inc).toHaveBeenCalledTimes(1);
@@ -152,7 +152,7 @@ describe('HttpMetricsInterceptor', () => {
 
       await lastValueFrom(interceptor.intercept(makeContext(), handler));
 
-      expect(mockCounterLabels).not.toHaveBeenCalledWith(expect.anything(), '/api/v1/todos/42', expect.anything());
+      expect(mockCounterLabels).not.toHaveBeenCalledWith(expect.anything(), '/api/v1/me/42', expect.anything());
     });
 
     it('observes the number of queries made during the request', async () => {

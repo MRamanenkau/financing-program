@@ -21,7 +21,7 @@ import type { LoggerService } from '../../logger/logger.service';
 
 import { RequestContext } from '../../logger/context/request-context';
 import { InternalServerError } from '../errors/common.errors';
-import { TodoNotFoundError } from '../errors/todo.errors';
+import { UserNotFoundError } from '../errors/user.errors';
 import { GlobalExceptionFilter } from './global-exception.filter';
 
 jest.mock('../../logger/context/request-context', () => ({
@@ -45,7 +45,7 @@ const makeHost = (
   const jsonMock = jest.fn();
   const statusMock = jest.fn().mockReturnValue({ json: jsonMock });
   const res = { status: statusMock };
-  const url = opts.url || '/api/todos';
+  const url = opts.url || '/api/me';
   const req = {
     body: { email: 'user@example.com' },
     header: jest.fn().mockReturnValue(undefined),
@@ -87,7 +87,7 @@ describe('GlobalExceptionFilter', () => {
 
   describe('negative cases', () => {
     it('handles unknown errors as InternalServerError', () => {
-      const { host, res } = makeHost({ route: { path: '/api/todos' } });
+      const { host, res } = makeHost({ route: { path: '/api/me' } });
 
       filter.catch('unknown error', host);
 
@@ -168,13 +168,13 @@ describe('GlobalExceptionFilter', () => {
         sentryEnabled: true,
         sentryIgnoredErrors: [],
       });
-      const { host } = makeHost({ route: { path: '/api/v1/todos' }, url: '/api/v1/todos?search=private' });
+      const { host } = makeHost({ route: { path: '/api/v1/me' }, url: '/api/v1/me?search=private' });
 
       filter.catch(new InternalServerError(), host);
 
       const [, context] = jest.mocked(Sentry.captureException).mock.calls[0] as [unknown, { extra: object }];
       expect(context.extra).not.toHaveProperty('query');
-      expect(context.extra).toHaveProperty('path', '/api/v1/todos');
+      expect(context.extra).toHaveProperty('path', '/api/v1/me');
       expect(JSON.stringify(context)).not.toContain('search=private');
     });
 
@@ -184,9 +184,9 @@ describe('GlobalExceptionFilter', () => {
         sentryEnabled: true,
         sentryIgnoredErrors: [],
       });
-      const { host } = makeHost({ route: { path: '/api/todos' } });
+      const { host } = makeHost({ route: { path: '/api/me' } });
 
-      filter.catch(new TodoNotFoundError('todo-1'), host);
+      filter.catch(new UserNotFoundError('user-1'), host);
 
       expect(Sentry.captureException).not.toHaveBeenCalled();
     });
@@ -194,8 +194,8 @@ describe('GlobalExceptionFilter', () => {
 
   describe('positive cases', () => {
     it('handles BaseError directly', () => {
-      const { host, res } = makeHost({ route: { path: '/api/todos' } });
-      const error = new TodoNotFoundError('todo-1');
+      const { host, res } = makeHost({ route: { path: '/api/me' } });
+      const error = new UserNotFoundError('user-1');
 
       filter.catch(error, host);
 
@@ -280,25 +280,25 @@ describe('GlobalExceptionFilter', () => {
     });
 
     it('labels http_errors_total with a fixed value, never the raw url, when no route matched', () => {
-      const { host } = makeHost({ url: '/api/todos/9c226319?email=a@b.c' });
+      const { host } = makeHost({ url: '/api/me/9c226319?email=a@b.c' });
 
-      filter.catch(new TodoNotFoundError('x'), host);
+      filter.catch(new UserNotFoundError('x'), host);
 
       expect(errorsCounterLabels).toHaveBeenCalledWith('GET', 'unmatched', '404');
     });
 
     it('labels http_errors_total with the route template when a route matched', () => {
-      const { host } = makeHost({ route: { path: '/api/todos/:id' }, url: '/api/todos/42' });
+      const { host } = makeHost({ route: { path: '/api/me/:id' }, url: '/api/me/42' });
 
-      filter.catch(new TodoNotFoundError('x'), host);
+      filter.catch(new UserNotFoundError('x'), host);
 
-      expect(errorsCounterLabels).toHaveBeenCalledWith('GET', '/api/todos/:id', '404');
+      expect(errorsCounterLabels).toHaveBeenCalledWith('GET', '/api/me/:id', '404');
     });
 
     it('includes details in response when BaseError has details', () => {
-      const { host, jsonMock } = makeHost({ route: { path: '/api/todos' } });
+      const { host, jsonMock } = makeHost({ route: { path: '/api/me' } });
 
-      filter.catch(new TodoNotFoundError('todo-42'), host);
+      filter.catch(new UserNotFoundError('user-42'), host);
 
       const call = (jsonMock.mock.calls as [Record<string, unknown>][])[0][0];
       expect(call.details).toBeDefined();

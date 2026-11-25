@@ -8,19 +8,6 @@ export type ErrorBody = {
   status: number;
 };
 
-export type ListBody<T> = {
-  data: T[];
-  meta: {
-    completed: number;
-    limit: number;
-    offset: number;
-    total: number;
-  };
-};
-
-export type TodoItem = {
-  completed: boolean;
-  description?: string;
-  id: string;
-  title: string;
+export type MeItem = {
+  userId: string;
 };

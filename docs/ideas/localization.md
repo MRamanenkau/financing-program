@@ -2,7 +2,7 @@
 
 ## Problem
 
-The API answers in English only: error classes carry fixed messages (for example `TodoNotFoundError.message = 'Todo not found'`), and DTO validation `details` come from class-validator in English. The clients already map error `code` to their own texts, but the validation details and any future server-made text (emails, notifications) have no way to follow the user's language.
+The API answers in English only: error classes carry fixed messages (for example `UserIsNotAuthorizedError.message = 'User is not authorized'`), and DTO validation `details` come from class-validator in English. The clients already map error `code` to their own texts, but the validation details and any future server-made text (emails, notifications) have no way to follow the user's language.
 
 ## Direction
 

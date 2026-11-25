@@ -26,13 +26,8 @@ To isolate services during testing, dependencies should be mocked.
 
 Mocks allow tests to simulate interactions with external systems without requiring real infrastructure.
 
-All basic dependency mocks are located in:
-
-```shell
-src/mocks/
-```
-
-This directory contains simple mock implementations used to emulate common dependencies during unit tests.
+Shared dependency mocks belong in `src/mocks/` when more than one unit test needs the same fake. The directory is
+optional until a feature needs it.
 
 ## End-to-End Tests (E2E)
 
@@ -46,6 +41,8 @@ In this project they are used to start:
 
 - PostgreSQL
 - Redis
+
+`npm run test:e2e:flow` starts those two and a Kafka container (`@testcontainers/kafka`), then runs only the capacity local-sequence file. That suite covers pending application submit, the applications list, inbound `invoice_decision` messages, a blocked second release while one is pending, and outbound letters that carry the token user id. That file is excluded from `npm run test:e2e`.
 
 This ensures that the application is tested in an environment that closely resembles production.
 
@@ -147,16 +144,15 @@ The spec is divided into negative and positive cases. Negative cases are listed 
 
 The e2e suite runs the real application against Testcontainers PostgreSQL and Redis. It covers:
 
-- auth: login stub, token verification, 401 responses
-- todos: CRUD, validation errors (422), pagination and search, ownership isolation between users, list and item cache
-  invalidation after writes
-- cache behaviour: a repeated read of the same todo increments `cache_operations_total{operation="get",result="hit"}`,
-  scraped from `/metrics` before and after the second request
+- auth: login stub, token verification, 401 responses against the protected `GET /api/v1/me` probe
 - throttling: the global limit answers 429 with `Retry-After`, users are counted separately even behind one IP, `/health`
   and `/metrics` are never throttled (the login limit of 5 per minute has no e2e test)
 - metrics gate: `/metrics` and `/metrics/database` (any case, with or without the API prefix) return 404 with
   `X-Forwarded-For` and 200 without it
-- health endpoints, version endpoint, client log ingestion, and the OpenAPI contract
+- health endpoints, version endpoint, and the OpenAPI contract
+
+Capacity, reservation and release e2e coverage waits for an approved implementation plan against
+[docs/requirements.md](../docs/requirements.md).
 
 It does not cover:
 

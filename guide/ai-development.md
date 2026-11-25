@@ -85,7 +85,7 @@ abstractions. Then do two more things:
 - **Write the architecture down.** A structure that lives only in the code has to be rediscovered by the agent in every
   session. A short description in `docs/` (see [Workflow](#workflow)) is read once and followed.
 - **Keep one reference implementation per pattern.** Point the agent at it explicitly: "build the new feature the way
-  `src/features/todos/` and `src/api/todos/` are built". One good example beats a page of rules.
+  `src/features/users/` and `src/api/auth/` are built". One good example beats a page of rules.
 
 This project demonstrates that approach. The layers (`src/api/` for controllers, `src/features/` for business logic,
 `src/modules/` for infrastructure), naming conventions and `AGENTS.md` rules were established before any AI-assisted
@@ -199,7 +199,7 @@ npm run openapi:check  # fails when docs/openapi.json no longer matches the code
 
 ## Rules
 
-- For an isolated change, run only the affected spec file: `npm test -- src/features/todos/todos.service.spec.ts` (plain `npx jest` lacks the `--experimental-vm-modules` flag the script sets and fails on specs that import `@nestjs/*`).
+- For an isolated change, run only the affected spec file: `npm test -- src/features/users/users.service.spec.ts` (plain `npx jest` lacks the `--experimental-vm-modules` flag the script sets and fails on specs that import `@nestjs/*`).
 - Never run `npm run release` without an explicit request.
 ````
 
@@ -257,8 +257,8 @@ Describe what you want and why, in your own words: the intent, the goals, what i
 Do not prescribe files and functions; that is what the plan is for.
 
 ```text
-Add tags to todos: a user can attach tags to a todo and filter the list by tag, and the cache stays correct.
-Target version 1.2.0. Sharing tags between users is out of scope.
+Reserve capacity for an invoice against a financing program, release it on repayment, and keep availability correct
+under concurrent requests. Target version follows docs/requirements.md. A live FX provider is out of scope.
 ```
 
 ### 2. Let the agent write the plan
@@ -268,7 +268,7 @@ The agent writes a global plan with plans and steps inside it, three levels deep
 ```
 docs/plans/
 ├── README.md                      # all global plans in priority order, with their statuses
-└── 003-todo-tags/                 # global plan
+└── 005-capacity-reservation/      # global plan
     ├── readme.md                  # status, version, goal, its plans in order, conclusions
     ├── 00-design.md               # intent, goals, non-goals, the design, open questions, decisions
     ├── 01-data/                   # plan
@@ -283,7 +283,7 @@ docs/plans/
 Every global plan, plan and step opens with the same header:
 
 ```markdown
-**Status:** 📝 draft · **Version:** 1.2.0 · **Date:** 2026-11-05 · **Modules:** src/features/todos, src/api/todos
+**Status:** 📝 draft · **Version:** 1.1.0 · **Date:** 2026-11-24 · **Modules:** src/features/capacity, src/api/capacity
 ```
 
 Statuses: 📝 draft · ✅ approved · 🔨 in progress · ⏸ hold · ✔️ done · 🔒 closed (stopped, with the reason) · ❌ failed

@@ -136,14 +136,13 @@ Each operational task remains isolated and predictable.
 ## Seeds
 
 Seeds live in `database-manager/seeds/` and run with `npm run db:seed`. They are not migrations and must be idempotent:
-`create-todos` deletes the seeded users' todos and recreates them with `createMany`, so repeated runs do not grow the
-table.
+`create-users` upserts the fixture users, so repeated runs do not grow the table.
 
 Manual check (local or test database only, never a shared one):
 
 ```shell
 npm run db:seed
-# note the row count: SELECT count(*) FROM "Todo";
+# note the row count: SELECT count(*) FROM "User";
 npm run db:seed
 # the count must be identical
 ```

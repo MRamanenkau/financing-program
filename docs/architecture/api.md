@@ -38,7 +38,7 @@ POST /api/v1/auth/login
 
 `email` must be a valid address of at most 254 chars (otherwise `DTO_VALIDATION_ERROR` 422). An unknown email returns 401 `USER_IS_NOT_AUTHORIZED`. The endpoint is a development stub and checks no password. `AuthGuard` verifies the signature and expiry through `AuthService.verifyToken` and sets `req.userId` from `sub`; a missing header, a non-Bearer prefix, a bad signature or an expired token all return 401 `USER_IS_NOT_AUTHORIZED`. Tokens are signed with `JWT_SECRET` and live for `JWT_TTL` seconds. For a token without calling the API run `npm run token:issue -- <userId>`.
 
-Routes marked `@Public()` (login, client logs, health, metrics, version) do not require this header. Unprotected routes never inspect it.
+Routes marked `@Public()` (login, health, metrics, version) do not require this header. Unprotected routes never inspect it.
 
 ---
 
@@ -77,10 +77,10 @@ Every response carries an `X-Trace-Id` header (the active OpenTelemetry trace id
 
 ```json
 {
-  "code": "TODO_NOT_FOUND",
-  "message": "Todo not found",
-  "status": 404,
-  "details": { "id": "abc-123" }
+  "code": "USER_IS_NOT_AUTHORIZED",
+  "message": "User is not authorized",
+  "status": 401,
+  "details": {}
 }
 ```
 
@@ -97,7 +97,6 @@ The trace id is not part of the body; read it from the `X-Trace-Id` header. For 
 
 | Code                     | HTTP          | Description                                                                |
 | ------------------------ | ------------- | -------------------------------------------------------------------------- |
-| `TODO_NOT_FOUND`         | 404           | Todo does not exist or belongs to another user                             |
 | `USER_IS_NOT_AUTHORIZED` | 401           | Missing or invalid Bearer token; unknown email on login                    |
 | `DTO_VALIDATION_ERROR`   | 422           | Body, query or path validation failed (also a malformed value in Prisma)   |
 | `DATABASE_ERROR`         | 400, 404, 409 | Mapped Prisma error: 400 invalid value, 404 record not found, 409 conflict |
@@ -116,7 +115,7 @@ Defined in `ErrorCodes` but not returned by any route today: `USER_NOT_FOUND`, `
 
 Global `UserThrottlerGuard` applied to all routes except the health, metrics and version routes (`@SkipThrottle()`). The bucket key is the user id from a valid Bearer token, else the client IP (`req.ip`, see `TRUST_PROXY`). State lives in Redis, with a per-instance in-memory fallback while Redis is unreachable (`ThrottlerStorage`, same rules as the Redis script). Rate limiting is off when `THROTTLE_ENABLED=false`.
 
-Code defaults: `THROTTLE_LIMIT=60` requests per `THROTTLE_TTL=60000` ms. `.env.common` overrides them locally with `10` per `20000` ms. Per-route overrides: login 5 per minute, client logs 20 per minute. A throttled request returns 429 `TOO_MANY_REQUESTS`.
+Code defaults: `THROTTLE_LIMIT=60` requests per `THROTTLE_TTL=60000` ms. `.env.common` overrides them locally with `10` per `20000` ms. Per-route overrides: login 5 per minute. A throttled request returns 429 `TOO_MANY_REQUESTS`.
 
 ---
 
@@ -124,251 +123,39 @@ Code defaults: `THROTTLE_LIMIT=60` requests per `THROTTLE_TTL=60000` ms. `.env.c
 
 ---
 
-### Todos
+### Auth
 
-> Base path: `/api/v1/todos` · Auth required on all routes
+> Base path: `/api/v1/auth` · Login is public
 
 ---
 
-#### `POST /api/v1/todos` — Create Todo
+#### `POST /api/v1/auth/login` — Issue access token
 
-**Request body**
+See [Authentication](#authentication).
 
-```json
-{
-  "title": "Buy milk",
-  "description": "Oat milk please",
-  "completed": false
-}
-```
+---
 
-| Field         | Type      | Required | Default | Description                    |
-| ------------- | --------- | -------- | ------- | ------------------------------ |
-| `title`       | `string`  | yes      | —       | Todo title (≤ 200 chars)       |
-| `description` | `string`  | no       | —       | Optional detail (≤ 2000 chars) |
-| `completed`   | `boolean` | no       | `false` | Completion status              |
+### Me
+
+> Base path: `/api/v1/me` · Auth required · Platform probe only (not a capacity endpoint)
+
+---
+
+#### `GET /api/v1/me` — Caller identity
+
+Returns the user id from the verified Bearer token. Used by auth and throttling e2e tests as the protected-route proof while the capacity API is not implemented.
 
 **Response `200`**
 
 ```json
 {
   "data": {
-    "id": "550e8400-e29b-41d4-a716-446655440000",
-    "title": "Buy milk",
-    "description": "Oat milk please",
-    "completed": false
+    "userId": "550e8400-e29b-41d4-a716-446655440000"
   }
 }
 ```
 
-Unknown properties are rejected with `DTO_VALIDATION_ERROR` 422 (`whitelist` + `forbidNonWhitelisted`). The status is `200`, not `201`.
-
-**Errors:** `DTO_VALIDATION_ERROR` 422 · `USER_IS_NOT_AUTHORIZED` 401 · `INTERNAL_ERROR` 500
-
-**Side effects:** Invalidates Redis cache key pattern `v2:todos:<userId>:*`
-
----
-
-#### `GET /api/v1/todos` — List Todos (paginated)
-
-**Query parameters**
-
-| Param         | Type                                  | Required | Default     | Description                       |
-| ------------- | ------------------------------------- | -------- | ----------- | --------------------------------- |
-| `limit`       | `integer` (1-100)                     | no       | `10`        | Items per page                    |
-| `offset`      | `integer` (≥ 0)                       | no       | `0`         | Number of rows to skip (0-based)  |
-| `completed`   | `boolean` (`true`/`false`)            | no       | —           | Filter by completion status       |
-| `search`      | `string` (≤ 100 chars)                | no       | —           | Case-insensitive substring search |
-| `searchField` | `title` \| `description`              | no       | `title`     | Field to search in                |
-| `sortBy`      | `title` \| `completed` \| `createdAt` | no       | `createdAt` | Sort field                        |
-| `order`       | `asc` \| `desc`                       | no       | `desc`      | Sort direction                    |
-
-**Response `200`**
-
-```json
-{
-  "data": [
-    {
-      "id": "550e8400-e29b-41d4-a716-446655440000",
-      "title": "Buy milk",
-      "description": null,
-      "completed": false
-    }
-  ],
-  "meta": {
-    "completed": 0,
-    "limit": 10,
-    "offset": 0,
-    "total": 1
-  }
-}
-```
-
-`meta.total` and `meta.completed` count all todos matching the filter, not only the returned page.
-
-**Errors:** `DTO_VALIDATION_ERROR` 422 · `USER_IS_NOT_AUTHORIZED` 401 · `INTERNAL_ERROR` 500
-
-**Caching:** Results cached in Redis for 30 s. Cache key is `v2:todos:<userId>:<base64(query)>`. A cached entry without `meta.completed` (written by an older version) is a miss.
-
----
-
-#### `GET /api/v1/todos/:id` — Get Todo
-
-**Path params**
-
-| Param | Type     | Description                                                    |
-| ----- | -------- | -------------------------------------------------------------- |
-| `id`  | `string` | Todo UUID (malformed value returns `DTO_VALIDATION_ERROR` 422) |
-
-**Response `200`**
-
-```json
-{
-  "data": {
-    "id": "550e8400-e29b-41d4-a716-446655440000",
-    "title": "Buy milk",
-    "description": null,
-    "completed": false
-  }
-}
-```
-
-**Errors:** `DTO_VALIDATION_ERROR` 422 · `TODO_NOT_FOUND` 404 · `USER_IS_NOT_AUTHORIZED` 401 · `INTERNAL_ERROR` 500
-
-**Ownership:** A todo owned by another user returns `TODO_NOT_FOUND` 404 (same as a missing todo).
-
-**Caching:** Result cached in Redis for 60 s under key `v2:todo:<id>`. The cached entry stores `userId`, which is checked against the caller on every hit; an entry without `userId` (written by an older version) is a miss.
-
----
-
-#### `PATCH /api/v1/todos/:id` — Update Todo
-
-**Path params**
-
-| Param | Type     | Description                                                    |
-| ----- | -------- | -------------------------------------------------------------- |
-| `id`  | `string` | Todo UUID (malformed value returns `DTO_VALIDATION_ERROR` 422) |
-
-**Request body** (all fields optional)
-
-```json
-{
-  "title": "Buy oat milk",
-  "description": "From the big supermarket",
-  "completed": true
-}
-```
-
-| Field         | Type      | Required | Description                    |
-| ------------- | --------- | -------- | ------------------------------ |
-| `title`       | `string`  | no       | Todo title (≤ 200 chars)       |
-| `description` | `string`  | no       | Optional detail (≤ 2000 chars) |
-| `completed`   | `boolean` | no       | Completion status              |
-
-Fields left out of the body keep their current value.
-
-**Response `200`**
-
-```json
-{
-  "data": {
-    "id": "550e8400-e29b-41d4-a716-446655440000",
-    "title": "Buy oat milk",
-    "description": "From the big supermarket",
-    "completed": true
-  }
-}
-```
-
-**Errors:** `DTO_VALIDATION_ERROR` 422 · `TODO_NOT_FOUND` 404 · `USER_IS_NOT_AUTHORIZED` 401 · `INTERNAL_ERROR` 500
-
-**Ownership:** A todo owned by another user returns `TODO_NOT_FOUND` 404; nothing is written.
-
-**Side effects:** Deletes cache key `v2:todo:<id>` and pattern `v2:todos:<userId>:*`
-
----
-
-#### `DELETE /api/v1/todos/:id` — Delete Todo
-
-**Path params**
-
-| Param | Type     | Description                                                    |
-| ----- | -------- | -------------------------------------------------------------- |
-| `id`  | `string` | Todo UUID (malformed value returns `DTO_VALIDATION_ERROR` 422) |
-
-**Response `204 No Content`**
-
-**Errors:** `DTO_VALIDATION_ERROR` 422 · `TODO_NOT_FOUND` 404 · `USER_IS_NOT_AUTHORIZED` 401 · `INTERNAL_ERROR` 500
-
-**Ownership:** A todo owned by another user returns `TODO_NOT_FOUND` 404; nothing is written.
-
-**Side effects:** Deletes cache key `v2:todo:<id>` and pattern `v2:todos:<userId>:*`
-
----
-
-### Client Logs
-
-> Base path: `/api/v1/client-logs` · No auth required (`@Public()`) · Throttled to 20 requests per minute · Fire-and-forget (always `204`)
->
-> Entries are logged at `warn` with `ctx: 'client-logs'`. Free-text fields have `MaxLength` limits (action `message` 2000, optional `stack` 10000, `ctx`/`env`/`platform` 50-100, `actions` at most 100 items); longer values fail validation. `url` and `fullUrl` are logged without query string and hash.
-
----
-
-#### `POST /api/v1/client-logs/web` — Ingest Web Logs
-
-**Request body**
-
-```json
-{
-  "traceId": "9c226319-abcc-4d6c-a1b6-f5d1cf18b6ae",
-  "timestamp": "2026-05-18T08:16:13.163Z",
-  "env": "production",
-  "metadata": {
-    "browser": "Chrome",
-    "browserVersion": "148.0.0.0",
-    "os": "macOS 10.15.7",
-    "screen": "1728x1117",
-    "viewport": "1046x920",
-    "devicePixelRatio": 2,
-    "language": "en-US",
-    "timezone": "Europe/London",
-    "mobile": false,
-    "url": "/todo/abc",
-    "fullUrl": "http://localhost:5173/todo/abc"
-  },
-  "actions": [
-    {
-      "level": "info",
-      "ctx": "TodoPage",
-      "message": "Fetching todo",
-      "payload": { "id": "abc-123" }
-    }
-  ]
-}
-```
-
-**Response `204 No Content`**
-
-**Errors:** `DTO_VALIDATION_ERROR` 422 · `INTERNAL_ERROR` 500
-
----
-
-#### `POST /api/v1/client-logs/mobile` — Ingest Mobile Logs
-
-**Request body**
-
-```json
-{
-  "traceId": "9c226319-abcc-4d6c-a1b6-f5d1cf18b6ae",
-  "timestamp": "2026-05-18T08:16:13.163Z",
-  "platform": "ios",
-  "payload": { "screen": "TodoList", "event": "load" }
-}
-```
-
-**Response `204 No Content`**
-
-**Errors:** `DTO_VALIDATION_ERROR` 422 · `INTERNAL_ERROR` 500
+**Errors:** `USER_IS_NOT_AUTHORIZED` 401 · `INTERNAL_ERROR` 500
 
 ---
 
@@ -467,3 +254,5 @@ Powered by Scalar (`@scalar/nestjs-api-reference`). Includes Bearer auth input f
 
 The contract is committed as `docs/openapi.json`. After any change to routes, DTOs or Swagger decorators run
 `npm run openapi:export` and commit the result; `npm run openapi:check` and `test/openapi.e2e-spec.ts` fail on drift.
+
+Capacity, reservation and release endpoints are specified in [../requirements.md](../requirements.md) and are not exposed yet.

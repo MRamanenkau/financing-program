@@ -1,10 +1,10 @@
 import request from 'supertest';
 
 import { server } from './setup/bootstrap.app';
-import { type DataBody, type ErrorBody, type ListBody, type TodoItem } from './utils/response.types';
+import { type DataBody, type ErrorBody, type MeItem } from './utils/response.types';
 
 const LOGIN_URL = '/api/v1/auth/login';
-const TODOS_URL = '/api/v1/todos';
+const ME_URL = '/api/v1/me';
 const SEEDED_EMAIL = 'user4@example.com';
 
 type TokenBody = DataBody<{ accessToken: string; expiresIn: number }>;
@@ -28,7 +28,7 @@ describe('Auth API (e2e)', () => {
       const login = await request(server).post(LOGIN_URL).send({ email: SEEDED_EMAIL });
       const { accessToken } = (login.body as TokenBody).data;
 
-      const res = await request(server).get(TODOS_URL).set('Authorization', `Bearer ${accessToken}x`);
+      const res = await request(server).get(ME_URL).set('Authorization', `Bearer ${accessToken}x`);
 
       expect(res.status).toBe(401);
     });
@@ -43,10 +43,10 @@ describe('Auth API (e2e)', () => {
       expect(accessToken).toEqual(expect.any(String));
       expect(expiresIn).toBeGreaterThan(0);
 
-      const res = await request(server).get(TODOS_URL).set('Authorization', `Bearer ${accessToken}`);
+      const res = await request(server).get(ME_URL).set('Authorization', `Bearer ${accessToken}`);
 
       expect(res.status).toBe(200);
-      expect((res.body as ListBody<TodoItem>).data).toEqual(expect.any(Array));
+      expect((res.body as DataBody<MeItem>).data.userId).toEqual(expect.any(String));
     });
   });
 });

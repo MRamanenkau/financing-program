@@ -57,13 +57,13 @@ describe('buildSentryOptions', () => {
       // Sentry's event field is snake_case
       const request = Object.fromEntries([
         ['query_string', 'search=private'],
-        ['url', 'https://api.example/api/v1/todos?search=private#top'],
+        ['url', 'https://api.example/api/v1/me?search=private#top'],
       ]) as { url: string };
       const event = { request, type: undefined };
 
       const result = buildSentryOptions(env, '1.0.0', false).beforeSend?.(event, { originalException: new Error('x') });
 
-      expect(result).toEqual({ request: { url: 'https://api.example/api/v1/todos' }, type: undefined });
+      expect(result).toEqual({ request: { url: 'https://api.example/api/v1/me' }, type: undefined });
     });
   });
 
@@ -93,11 +93,11 @@ describe('buildSentryOptions', () => {
     });
 
     it('keeps a request url without a query string as it is', () => {
-      const event = { request: { url: 'https://api.example/api/v1/todos' }, type: undefined };
+      const event = { request: { url: 'https://api.example/api/v1/me' }, type: undefined };
 
       const result = buildSentryOptions(env, '1.0.0', false).beforeSend?.(event, { originalException: new Error('x') });
 
-      expect(result).toEqual({ request: { url: 'https://api.example/api/v1/todos' }, type: undefined });
+      expect(result).toEqual({ request: { url: 'https://api.example/api/v1/me' }, type: undefined });
     });
 
     it('keeps other errors', () => {

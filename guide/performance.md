@@ -32,22 +32,23 @@ Pagination also makes APIs easier to consume.
 
 ### Pagination semantics
 
-`GET /api/v1/todos` accepts `limit` (default 10, min 1, max 100) and `offset` (default 0, min 0). `offset` is the number of rows
-to skip, so `offset=0` is the first row and the next page of `limit=10` starts at `offset=10`. The response `meta`
-echoes `limit`, `offset` and `total`. The default order is `createdAt DESC`. Every order ends with `id ASC` as a
-tiebreaker: many rows share a `title` or a `completed` value, and without a unique last key PostgreSQL may return ties
-in a different order on each query, so offset pages could repeat or skip todos. Free-text `search` is limited to 100
-characters, `title` to 200 and `description` to 2000, which bounds the work of a single query.
+List endpoints that need paging should accept `limit` (typical default 10, min 1, max 100) and `offset` (default 0).
+`offset` is the number of rows to skip, so `offset=0` is the first row and the next page of `limit=10` starts at
+`offset=10`. The response `meta` should echo `limit`, `offset` and `total`. Prefer a stable order that ends with a
+unique tiebreaker such as `id ASC`: without it PostgreSQL may return ties in a different order on each query, so offset
+pages could repeat or skip rows. Bound free-text search and string fields so a single query cannot grow without limit.
+
+The shell has no list endpoint today. Capacity APIs in [docs/requirements.md](../docs/requirements.md) expose
+program availability and reservation commands, not a paginated todo-style list.
 
 ### Offset vs cursor pagination
 
-Offset pagination with `count(*)` is kept for the Todo scale: per-user lists are small, the `(userId, createdAt)` index
-serves the default order, and clients get a total and can jump to any page. The cost grows with the offset (the
-database still walks the skipped rows) and `count(*)` scans every matching row.
+Offset pagination with `count(*)` is fine while lists stay small and clients need a total and page jumps. The cost
+grows with the offset (the database still walks the skipped rows) and `count(*)` scans every matching row.
 
-Switch to cursor (keyset) pagination when a single user can own hundreds of thousands of rows, when deep pages are
+Switch to cursor (keyset) pagination when a list can grow to hundreds of thousands of rows, when deep pages are
 requested, or when the list is an infinite feed that does not need a total. A cursor query filters on the last seen
-`(createdAt, id)` instead of skipping rows. Cursor pagination is listed as out of scope in the README.
+sort key instead of skipping rows. Cursor pagination is listed as out of scope in the README.
 
 ## Use Database Indexes (When Needed)
 
@@ -60,25 +61,9 @@ Too many indexes can negatively affect:
 - write performance
 - storage usage
 
-Indexes should be introduced only when necessary. `Todo` indexes in the migrations today:
-
-- `(userId, createdAt)` and `(userId, completed, createdAt)` for the default and the `completed` filtered lists
-
-Declared in `schema.prisma` (`@@index([userId, title])`) but not yet in any migration: `(userId, title)` for sorting a
-user's todos by title. Planned and not yet created: trigram GIN indexes on `title` and `description` (`pg_trgm`,
-`gin_trgm_ops`) for the case-insensitive `contains` search, which becomes `ILIKE '%term%'` and cannot use a btree index.
-Until the migration below lands, search is a sequential scan within the user's rows and the schema and the migrations
-have drifted.
-
-Prisma cannot declare trigram indexes in `schema.prisma`, so the migration is hand-written (`prisma migrate dev
---create-only`, then paste). It is a pending item for the repository owner, because migrations are protected by a hook:
-
-```sql
-CREATE INDEX "Todo_userId_title_idx" ON "Todo"("userId", "title");
-CREATE EXTENSION IF NOT EXISTS pg_trgm;
-CREATE INDEX "Todo_title_trgm_idx" ON "Todo" USING GIN ("title" gin_trgm_ops);
-CREATE INDEX "Todo_description_trgm_idx" ON "Todo" USING GIN ("description" gin_trgm_ops);
-```
+Indexes should be introduced only when necessary. The shell currently indexes `User.email` (unique) and `User.createdAt`.
+Capacity tables from [docs/requirements.md](../docs/requirements.md) will need indexes that match reservation lookups
+and program concurrency; add them with the approved schema plan, not ahead of it.
 
 ## Connection Pool and Timeouts
 

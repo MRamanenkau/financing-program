@@ -2,13 +2,13 @@ import { HttpException, HttpStatus, NotFoundException } from '@nestjs/common';
 import { ThrottlerException } from '@nestjs/throttler';
 
 import { ErrorCodes } from '../constants/error.codes';
-import { TodoNotFoundError } from '../errors/todo.errors';
+import { UserNotFoundError } from '../errors/user.errors';
 import { isHealthPassthrough, resolveError, resolveErrorStatus } from './resolve-error';
 
 describe('resolveError', () => {
   describe('negative cases', () => {
     it('hides unknown errors behind a 500', () => {
-      expect(resolveErrorStatus(new Error('boom'), '/api/v1/todos')).toBe(HttpStatus.INTERNAL_SERVER_ERROR);
+      expect(resolveErrorStatus(new Error('boom'), '/api/v1/me')).toBe(HttpStatus.INTERNAL_SERVER_ERROR);
     });
 
     it('hides 5xx HttpException behind a 500', () => {
@@ -22,7 +22,7 @@ describe('resolveError', () => {
       const error = new HttpException('down', HttpStatus.SERVICE_UNAVAILABLE);
 
       expect(resolveErrorStatus(error, '/healthz')).toBe(HttpStatus.INTERNAL_SERVER_ERROR);
-      expect(resolveErrorStatus(error, '/api/v1/todos')).toBe(HttpStatus.INTERNAL_SERVER_ERROR);
+      expect(resolveErrorStatus(error, '/api/v1/me')).toBe(HttpStatus.INTERNAL_SERVER_ERROR);
     });
 
     it('does not pass through a non-HttpException on a health route', () => {
@@ -39,7 +39,7 @@ describe('resolveError', () => {
     });
 
     it('returns BaseError unchanged', () => {
-      const error = new TodoNotFoundError('1');
+      const error = new UserNotFoundError('1');
 
       expect(resolveError(error)).toBe(error);
     });

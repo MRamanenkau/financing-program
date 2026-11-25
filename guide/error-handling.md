@@ -133,7 +133,7 @@ an error is never reported twice.
 ### What is an incident
 
 - Reported: 5xx responses (`InternalServerError`, mapped database failures, any unknown error, 5xx `HttpException`).
-- Not reported: domain 4xx errors (`TodoNotFoundError`, validation errors, and so on) and framework 4xx
+- Not reported: domain 4xx errors (`UserIsNotAuthorizedError`, validation errors, and so on) and framework 4xx
   (`NotFoundException` for unknown routes, `ThrottlerException` 429, malformed JSON 400, 413). They are expected outcomes, are
   already logged and counted in metrics, and would only add noise.
 
@@ -150,7 +150,7 @@ Sentry.captureException(exception, {
 ```
 
 Providing request context helps reproduce and investigate errors. The path is sent without the query string: query
-values such as the todo `search` text are typed by the user.
+values can be typed by the user and must not leave the server.
 
 ### Personal data (GDPR)
 

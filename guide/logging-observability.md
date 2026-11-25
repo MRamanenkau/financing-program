@@ -38,7 +38,7 @@ Example log structure:
   "level": 30,
   "timestamp": "2026-03-12T16:05:49.626Z",
   "env": "development",
-  "appName": "Todo_inst1",
+  "appName": "capacity_inst1",
   "traceId": "4bf92f3577b34da6a3ce929d0e0e4736",
   "levelName": "info",
   "pid": 61190,
@@ -103,10 +103,8 @@ string) and the trace ID, and never the request body. Body parsers run before th
 the pino `redact` configuration (`src/logger/log-redact.ts`) replaces `req.body.password`, `req.body.email` and
 `req.body.token` with `[REDACTED]`. Keep `LOG_LEVEL` at `info` or above in production anyway.
 
-Client-submitted logs (`POST /api/v1/client-logs/web` and `/mobile`) are written at `warn` with `ctx: 'client-logs'`.
-Free-text fields have `MaxLength` limits, and the endpoints are public (signed-out pages such as login send logs) but
-throttled to 20 requests per minute per client. `metadata.fullUrl` and `metadata.url` are logged without their query
-string and hash. `actions[].payload` is logged as sent, so clients must not put personal data in it (frontend contract).
+Client-submitted log intake was removed with the Todo sample. Application logs still omit query strings on the request
+path and redact sensitive body fields through `src/logger/log-redact.ts`.
 
 ## Trace ID
 
@@ -225,7 +223,7 @@ is not set in the shell or in `.env`; never use that value outside a laptop.
 | Tempo      | `http://localhost:3200` | Traces over OTLP HTTP on `tempo:4318` (network only)          |
 
 `scripts/verify-observability.sh` (needs `curl` and `jq`) asserts, in order: `/health` is 200, login with a seeded user
-works, 50 authenticated requests to `/api/v1/todos` return at least one 200 (the per-user throttler answers the rest
+works, 50 authenticated requests to `/api/v1/me` return at least one 200 (the per-user throttler answers the rest
 with 429), `prisma_queries_total` is above zero, Prometheus reports `up{job="nestjs-app"} == 1`, Grafana is healthy and
 has exactly 3 dashboards, Tempo is ready and its search API returns a trace, and Loki holds an app log line whose
 `"traceId":"<32 hex>"` matches the Grafana derived field that links logs to Tempo. The stack is left running for
@@ -297,7 +295,7 @@ Custom metrics (default `@prometheus-io/client` process metrics, formerly `prom-
 | `service_health_status`         | gauge     | `service`                   | 1 when a dependency check is up, 0 otherwise                                                |
 | `cache_operations_total`        | counter   | `operation`, `result`       | Cache `get`/`set`/`del` calls by outcome (`hit`, `miss`, `ok`, `error`)                     |
 
-The `route` label is the route template (for example `/api/v1/todos/:id`), never the raw URL, so cardinality stays bounded.
+The `route` label is the route template (for example `/api/v1/me`), never the raw URL, so cardinality stays bounded.
 
 `db_slow_query_mean_ms` needs the `pg_stat_statements` extension (see [Database Management](./database-management.md)). When it is missing, a warning is logged once and the gauge stays empty; `/metrics` keeps working.
 
@@ -306,7 +304,7 @@ The database ping behind `service_health_status` runs at most once per `HEALTH_C
 Example metric:
 
 ```shell
-http_requests_total{method="GET",route="/api/v1/todos/:id",status="200"} 42
+http_requests_total{method="GET",route="/api/v1/me",status="200"} 42
 ```
 
 Grafana can then use Prometheus as a data source to build dashboards and alerts based on these metrics.

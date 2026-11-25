@@ -7,5 +7,5 @@
 ## Direction
 
 - Delegate login to an identity provider (Cognito fits the AWS setup; Auth0 or Keycloak are alternatives, as `guide/security.md` says).
-- Refresh tokens, logout and token revocation; roles if the todo domain needs them.
+- Refresh tokens, logout and token revocation; roles if the capacity domain needs them.
 - Update both frontend clients and the guide chapter on security in the same change.

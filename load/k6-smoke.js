@@ -17,7 +17,7 @@ const JSON_HEADERS = { 'Content-Type': 'application/json' };
 
 export const options = {
   scenarios: {
-    todo_flow: { duration: '30s', executor: 'constant-vus', vus: 10 },
+    me_probe: { duration: '30s', executor: 'constant-vus', vus: 10 },
   },
   thresholds: {
     http_req_duration: ['p(95)<300'],
@@ -45,34 +45,9 @@ export default function (tokens) {
   const token = tokens[(exec.vu.idInTest - 1) % tokens.length];
   const params = { headers: { ...JSON_HEADERS, Authorization: `Bearer ${token}` } };
 
-  group('list', () => {
-    const res = http.get(`${API_URL}/todos?offset=0&limit=20`, params);
+  group('me', () => {
+    const res = http.get(`${API_URL}/me`, params);
 
-    check(res, { 'list is 200': (r) => r.status === 200 });
-  });
-
-  let todoId;
-
-  group('create', () => {
-    const body = JSON.stringify({
-      description: 'k6 smoke',
-      title: `k6 todo ${exec.vu.idInTest}-${exec.vu.iterationInScenario}`,
-    });
-    const res = http.post(`${API_URL}/todos`, body, params);
-
-    check(res, { 'create is 201': (r) => r.status === 201 });
-    todoId = res.json('data.id');
-  });
-
-  group('toggle', () => {
-    const res = http.patch(`${API_URL}/todos/${todoId}`, JSON.stringify({ completed: true }), params);
-
-    check(res, { 'toggle is 200': (r) => r.status === 200 });
-  });
-
-  group('delete', () => {
-    const res = http.del(`${API_URL}/todos/${todoId}`, null, params);
-
-    check(res, { 'delete is 200 or 204': (r) => r.status === 200 || r.status === 204 });
+    check(res, { 'me is 200': (r) => r.status === 200 });
   });
 }

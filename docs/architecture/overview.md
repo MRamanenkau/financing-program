@@ -2,10 +2,11 @@
 
 ## Overview
 
-`prod-forge-todolist-backend` is a production-grade NestJS REST API demonstrating real-world backend patterns:
-layered architecture, caching, structured logging, observability, error handling, and graceful shutdown.
+This repository is a production-grade NestJS REST shell for the financing capacity service: layered architecture, caching, structured logging, observability, error handling, and graceful shutdown. The capacity domain is specified in [../requirements.md](../requirements.md). Its request, response, and data-flow diagram is [../plans/001-program-capacity/architecture.md](../plans/001-program-capacity/architecture.md). That domain is not implemented yet.
 
 **Stack:** Node.js 26 · NestJS 12 · TypeScript 6 · PostgreSQL 18 · Redis 8 · Prisma 7 · @prometheus-io/client · pino · Sentry
+
+The npm package name remains `prod-forge-todolist-backend` so CI and Docker keep working.
 
 ---
 
@@ -58,14 +59,11 @@ HTTP Request
 src/
   api/               Controllers + DTOs (transport layer only)
     auth/
-    todos/
-    client-logs/
+    me/              Authenticated caller-id probe (platform only)
     health/
     metrics/
     version/
   features/          Business logic layer
-    todos/           Service, repository, entity, mapper, cache-queries, constants, interfaces, types
-    client-logs/     Service only (fire-and-forget log ingestion)
     users/           Repository + service (email lookup, token issue for login)
   modules/           Infrastructure modules
     prisma/          PrismaService + connection management
@@ -96,7 +94,6 @@ src/
     headers/         Trace-ID header constant
   shared/            DTOs and entities reused across features
   constants/         Shared URL constants
-  mocks/             Shared jest mocks (prisma, cache)
   main.ts            Bootstrap
   app.module.ts      Root module
   app.setup.ts       Middleware, pipes, interceptors, filters wiring
@@ -119,6 +116,8 @@ Creates two separate Redis connections:
 - **ThrottlerClient** — used by `ThrottlerRedisStorage` (one atomic Lua script per hit) behind `ThrottlerStorage`, which falls back to memory when Redis is down
 
 Both clients inherit from `BaseRedisService` (reconnect delay grows by 200 ms per attempt up to 5 s, no offline queue, 1 s connect timeout). In test environments, retries are disabled.
+
+Redis stays as platform infrastructure. Program capacity balances must not be stored only in Redis; see [../requirements.md](../requirements.md).
 
 ### Health
 
@@ -160,7 +159,7 @@ Every error is logged via `LoggerService`, counted in `http_errors_total` (statu
 
 ### Authentication
 
-`AuthGuard` is applied per-route with `@UseGuards(AuthGuard)`. Routes decorated with `@Public()` bypass it. The guard reads the `Authorization: Bearer <token>` header and verifies the HS256 signature and expiry through `AuthService.verifyToken` (`AuthModule`, signed with `JWT_SECRET`), then sets `req.userId` from the `sub` claim. `POST /api/v1/auth/login` (`AuthController`, backed by `UsersModule`) is a public login stub that issues tokens for registered emails.
+`AuthGuard` is applied per-route with `@UseGuards(AuthGuard)`. Routes decorated with `@Public()` bypass it. The guard reads the `Authorization: Bearer <token>` header and verifies the HS256 signature and expiry through `AuthService.verifyToken` (`AuthModule`, signed with `JWT_SECRET`), then sets `req.userId` from the `sub` claim. `POST /api/v1/auth/login` (`AuthController`, backed by `UsersModule`) is a public login stub that issues tokens for registered emails. `GET /api/v1/me` is the authenticated platform probe that returns the caller id.
 
 ### Response envelope
 
@@ -172,20 +171,16 @@ Every error is logged via `LoggerService`, counted in `http_errors_total` (statu
 
 ---
 
-## Request Lifecycle (example: `GET /api/v1/todos`)
+## Request Lifecycle (example: `GET /api/v1/me`)
 
 1. `traceIdMiddleware` — resolves the trace ID (active span, incoming `X-Trace-Id` of at most 64 word characters or `-`, else a new UUID), sets the `X-Trace-Id` response header and the `AsyncLocalStorage` context
 2. `loggingMiddleware` — logs incoming request with trace ID
 3. `UserThrottlerGuard` — checks the rate-limit bucket in Redis (per user, else per IP)
 4. `AuthGuard` — verifies the signed Bearer JWT, sets `req.userId`
-5. `ValidationPipe` — transforms and validates query params
-6. `TodosController.findAll` — delegates to `TodosService`
-7. `TodosService.findAll` — checks Redis cache; on miss queries DB, stores result
-8. `TodosRepository.findAll` — runs `$transaction([findMany, count])`
-9. `plainToInstance(TodosResponseDto, ...)` — shapes controller response
-10. `ClassSerializerInterceptor` — applies `@Expose()` rules
-11. `UnifiedResponseInterceptor` — wraps to `{ data, meta }`
-12. `HttpMetricsInterceptor` — increments Prometheus counters
+5. `MeController.getMe` — returns `{ userId }` from the token
+6. `ClassSerializerInterceptor` — applies `@Expose()` rules
+7. `UnifiedResponseInterceptor` — wraps to `{ data }`
+8. `HttpMetricsInterceptor` — increments Prometheus counters
 
 ---
 

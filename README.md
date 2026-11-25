@@ -8,9 +8,10 @@
   <a href="https://github.com/prod-forge/backend/actions/workflows/ci.yml"><img alt="CI" src="https://img.shields.io/github/actions/workflow/status/prod-forge/backend/ci.yml?branch=main&style=flat-square&label=CI"></a>
 </p>
 
-A NestJS API taken from the first commit to production, with a 16-chapter guide that explains every decision: quality
-gates, CI/CD, migrations, observability, fault tolerance and rollback. The domain is a Todo app on purpose, so the
-production practices stay visible.
+A NestJS financing capacity shell taken from a production API base, with a 16-chapter guide that explains every
+platform decision: quality gates, CI/CD, migrations, observability, fault tolerance and rollback. The domain is
+program capacity and invoice reservation; it is specified in [docs/requirements.md](docs/requirements.md) and is not
+implemented yet. The former Todo sample has been removed.
 
 ## What's inside
 
@@ -377,7 +378,7 @@ This project exists as a reminder not to skip them.
 # Intentionally out of scope
 
 - Identity provider and password management: the API verifies signed tokens and ships a login stub, see [Authentication and Authorization](guide/security.md#authentication-and-authorization)
-- Cursor pagination: list endpoints use offset pagination with `count(*)`, which is enough for the Todo scale, see [Performance](guide/performance.md#offset-vs-cursor-pagination)
+- Cursor pagination: prefer offset pagination with `count(*)` while lists stay small, see [Performance](guide/performance.md#offset-vs-cursor-pagination)
 
 # Contributing
 

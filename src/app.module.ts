@@ -6,6 +6,7 @@ import { PrometheusModule } from '@willsoto/nestjs-prometheus';
 import { join } from 'node:path';
 
 import { AuthController } from './api/auth/auth.controller';
+import { MeController } from './api/me/me.controller';
 import { UserThrottlerGuard } from './common/guards/user-throttler.guard';
 import { apiConfig } from './config/api.config';
 import { appConfig } from './config/app.config';
@@ -19,8 +20,6 @@ import { sentryConfig } from './config/sentry.config';
 import { swaggerConfig } from './config/swagger.config';
 import { throttlerConfig } from './config/throttler.config';
 import { METRICS_ENDPOINT } from './constants/url.constants';
-import { ClientLogsModule } from './features/client-logs/client-logs.module';
-import { TodosModule } from './features/todos/todos.module';
 import { UsersModule } from './features/users/users.module';
 import { LoggerModule } from './logger/logger.module';
 import { AuthModule } from './modules/auth/auth.module';
@@ -37,7 +36,7 @@ import { ShutdownModule } from './modules/shutdown/shutdown.module';
 import { VersionModule } from './modules/version/version.module';
 
 @Module({
-  controllers: [AuthController],
+  controllers: [AuthController, MeController],
   imports: [
     ThrottlerModule.forRootAsync({
       imports: [ConfigModule, RedisManagerModule],
@@ -89,8 +88,6 @@ import { VersionModule } from './modules/version/version.module';
     RedisManagerModule,
     AuthModule,
     UsersModule,
-    ClientLogsModule,
-    TodosModule,
     HealthModule,
     SentryModule,
     VersionModule,

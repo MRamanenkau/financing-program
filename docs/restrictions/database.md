@@ -5,7 +5,7 @@
 - **Rule:** an agent does not create or edit files in `database-manager/migrations/`. A schema change proposes the SQL in the plan or the pull request; the owner lands the migration file.
 - **Reason:** migration files are the history Prisma replays; a hand-edited or regenerated file corrupts it (`guide/ai-development.md`, "Pre-Hooks").
 - **Where:** `.claude/settings.json` — the first `Edit|Write` hook denies any path matching `database-manager/migrations`.
-- **Consequence:** `database-manager/schema.prisma` and the migrations have drifted on the `Todo` indexes; the pending migration is GitHub issue #19 ([data-schema.md](../architecture/data-schema.md), "Indexes").
+- **Exception:** the shell cleanup that dropped `Todo` added `database-manager/migrations/20261124140000_drop_todo/` under an approved plan. Prefer owner-landed migrations again after that.
 
 ## Forward-only migrations
 

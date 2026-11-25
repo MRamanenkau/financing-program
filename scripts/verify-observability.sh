@@ -76,9 +76,9 @@ token=$(curl -sf -X POST "${APP_URL}/api/v1/auth/login" -H 'Content-Type: applic
   || fail "login failed; migrate and seed the compose database first"
 [[ -n "${token}" ]] || fail "login returned no access token"
 
-log "Sending ${REQUESTS} requests to /api/v1/todos"
+log "Sending ${REQUESTS} requests to /api/v1/me"
 statuses=$(for _ in $(seq "${REQUESTS}"); do
-  curl -s -o /dev/null -w '%{http_code}\n' -H "Authorization: Bearer ${token}" "${APP_URL}/api/v1/todos"
+  curl -s -o /dev/null -w '%{http_code}\n' -H "Authorization: Bearer ${token}" "${APP_URL}/api/v1/me"
 done | sort | uniq -c)
 printf '%s\n' "${statuses}"
 grep -qE '^ *[0-9]+ 200$' <<<"${statuses}" || fail "no request returned 200"

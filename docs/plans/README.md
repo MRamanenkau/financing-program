@@ -33,11 +33,14 @@ measured, decided, learned) and the user has looked at its result.
 
 ## Priority list
 
-Rows are in priority order: the order they are implemented in.
+Rows are in priority order: the order they are implemented in. The capacity module still waits. The approved
+slice is the local-sequence end-to-end harness under [001-program-capacity](./001-program-capacity/readme.md)
+(pending approval, invoice decisions, fixed limit). Do not revive the Todo API.
 
-| #   | Global plan                                                          | Status | Version        | Modules                                                                                   |
-| --- | -------------------------------------------------------------------- | ------ | -------------- | ----------------------------------------------------------------------------------------- |
-| 1   | [002-ownership-tests](./002-ownership-tests/readme.md)               | ⏸ hold | — (tests only) | test (e2e), docs                                                                          |
-| 2   | [003-oidc-authentication](./003-oidc-authentication/readme.md)       | ⏸ hold | 2.0.0          | api auth, modules/auth, config, database-manager, docker-compose, test, load, docs, guide |
-| 3   | [001-api-contract-stability](./001-api-contract-stability/readme.md) | ⏸ hold | 1.0.2          | api DTOs, swagger decorators, docs/openapi.json, CI, docs, guide                          |
-| 4   | [004-release-safety](./004-release-safety/readme.md)                 | ⏸ hold | — (CI, docs) | scripts, CI, load, docs, guide |
+| #   | Global plan                                                          | Status        | Version        | Modules                                                                                   |
+| --- | -------------------------------------------------------------------- | ------------- | -------------- | ----------------------------------------------------------------------------------------- |
+| —   | [001-program-capacity](./001-program-capacity/readme.md)             | 🔨 in progress | unscheduled    | test (capacity flow e2e), docs                                                            |
+| —   | [002-ownership-tests](./002-ownership-tests/readme.md)               | 🔒 closed     | — (tests only) | test (e2e), docs                                                                          |
+| 1   | [003-oidc-authentication](./003-oidc-authentication/readme.md)       | ⏸ hold   | 2.0.0          | api auth, modules/auth, config, database-manager, docker-compose, test, load, docs, guide |
+| 2   | [001-api-contract-stability](./001-api-contract-stability/readme.md) | ⏸ hold   | 1.0.2          | api DTOs, swagger decorators, docs/openapi.json, CI, docs, guide                          |
+| 3   | [004-release-safety](./004-release-safety/readme.md)                 | ⏸ hold   | — (CI, docs)   | scripts, CI, load, docs, guide                                                            |
