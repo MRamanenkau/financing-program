@@ -8,9 +8,9 @@ services:
     restart: always
     labels:
       # Promtail turns this label into the `appName` Loki label used by the logs dashboard.
-      logging: ${APP_NAME:-prod-forge-backend}
+      logging: ${APP_NAME:-program-capacity-and-invoice-reservation-api}
     env_file:
-      - .env.common
+      - .env.local
       - path: .env
         required: false
     environment:
@@ -36,14 +36,14 @@ services:
       - backend
 
   database:
-    container_name: postgres
+    container_name: financing-program-postgres
     image: postgres:18.3
     env_file:
-      - .env.common
+      - .env.local
       - path: .env
         required: false
     environment:
-      # Non-secret local fallbacks matching .env.common; override in .env.
+      # Non-secret local fallbacks matching .env.local; override in .env.
       POSTGRES_USER: ${DATABASE_USER:-user}
       POSTGRES_PASSWORD: ${DATABASE_PASSWORD:-user}
       POSTGRES_DB: ${DATABASE_NAME:-app}

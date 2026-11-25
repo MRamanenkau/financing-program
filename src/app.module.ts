@@ -64,7 +64,7 @@ import { VersionModule } from './modules/version/version.module';
       path: `/${METRICS_ENDPOINT}`,
     }),
     ConfigModule.forRoot({
-      envFilePath: [join(process.cwd(), '.env'), join(process.cwd(), '.env.common')],
+      envFilePath: [join(process.cwd(), '.env'), join(process.cwd(), '.env.local')],
       isGlobal: true,
       load: [
         appConfig,

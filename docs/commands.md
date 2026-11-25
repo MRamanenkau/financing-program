@@ -40,11 +40,11 @@ This starts:
 - PostgreSQL on `localhost:5332`
 - Redis on `localhost:6379`
 
-`docker-compose.yml` falls back to `DATABASE_USER=user`, `DATABASE_PASSWORD=user`, `DATABASE_NAME=app` (the `.env.common` values) and treats `.env` as optional, so this works on a clean clone. Set the variables in `.env` to override them.
+`docker-compose.yml` falls back to `DATABASE_USER=user`, `DATABASE_PASSWORD=user`, `DATABASE_NAME=app` (the `.env.local` values) and treats `.env` as optional, so this works on a clean clone. Set the variables in `.env` to override them.
 
 ### 3. Configure environment
 
-The app reads `.env` and `.env.common`; a variable set in `.env` wins over `.env.common`. `.env.common` holds non-secret defaults only; put secrets (e.g. `DATABASE_PASSWORD`) in `.env`. Neither file is copied into the Docker image: in production, env comes from the ECS task definition / Secrets Manager.
+The app reads `.env` and `.env.local`; a variable set in `.env` wins over `.env.local`. `.env.local` holds non-secret defaults only; put secrets (e.g. `DATABASE_PASSWORD`) in `.env`. Neither file is copied into the Docker image: in production, env comes from the ECS task definition / Secrets Manager.
 
 Key variables to verify:
 
@@ -61,7 +61,7 @@ REDIS_PORT=6379
 
 ### 4. Run migrations and generate Prisma client
 
-On a clean clone, create `.env` with `DATABASE_PORT=5332` first: `.env.common` points at 5432, the compose database is mapped to 5332.
+On a clean clone, create `.env` with `DATABASE_PORT=5332` first: `.env.local` points at 5432, the compose database is mapped to 5332.
 
 ```bash
 npm run db:init
@@ -99,7 +99,7 @@ Or call `POST /api/v1/auth/login` with a seeded email (for example `user1@exampl
 
 All variables are validated at startup with `class-validator`. Missing required vars crash the process with a clear error.
 
-Defaults are the code defaults (`.env.common` sets local values for some). Production values come from the ECS task definition; see `guide/configuration-management.md` for the full mapping.
+Defaults are the code defaults (`.env.local` sets local values for some). Production values come from the ECS task definition; see `guide/configuration-management.md` for the full mapping.
 
 | Variable                          | Default                | Description                                       |
 | --------------------------------- | ---------------------- | ------------------------------------------------- |

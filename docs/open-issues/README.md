@@ -4,7 +4,7 @@ Deferred known problems, so they are not rediscovered (or silently "fixed") in e
 
 ## Deferred
 
-- Remove the dead `SWAGGER_USERNAME` and `SWAGGER_PASSWORD` entries from `.env.common`.
+- Remove the dead `SWAGGER_USERNAME` and `SWAGGER_PASSWORD` entries from `.env.local`.
 - Pin the RDS CA bundle in the `Dockerfile` with a checksum.
 - Route Prometheus alerts to SNS through Alertmanager.
 - Add SLO burn-rate alerts for the API.

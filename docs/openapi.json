@@ -458,7 +458,7 @@
   "info": {
     "title": "Financing Capacity API",
     "description": "Program capacity shell for invoice reservation. Capacity endpoints are specified and not implemented yet.",
-    "version": "1.0.1",
+    "version": "0.0.1",
     "contact": {}
   },
   "tags": [],

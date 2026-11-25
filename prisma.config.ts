@@ -6,7 +6,7 @@ import { getDatabaseUrl } from './database-manager/generate-url';
 
 config({
   override: false,
-  path: [join(process.cwd(), '.env'), join(process.cwd(), '.env.common')],
+  path: [join(process.cwd(), '.env'), join(process.cwd(), '.env.local')],
 });
 
 // eslint-disable-next-line @import-lite/no-default-export

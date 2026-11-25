@@ -22,9 +22,9 @@ secret management.
 
 ## Environment Configuration Strategy
 
-The configuration system is built around two main files - `.env.common`, `.env`
+The configuration system is built around two main files - `.env.local`, `.env`
 
-`.env.common` - this is the primary configuration file used for local development.
+`.env.local` - this is the primary configuration file used for local development.
 
 Characteristics:
 
@@ -44,7 +44,7 @@ Sometimes developers need to change specific configuration values locally. For e
 - using a local Redis instance
 - modifying debug options
 
-Instead of modifying `.env.common`, developers can override values in `.env`.
+Instead of modifying `.env.local`, developers can override values in `.env`.
 
 Example scenario:
 
@@ -56,7 +56,7 @@ DATABASE_PORT=5332
 
 Key properties:
 
-- overrides variables defined in `.env.common`
+- overrides variables defined in `.env.local`
 - not committed to the repository
 - optional for developers
 - prevents merge conflicts between team members
@@ -79,7 +79,7 @@ SENTRY_ENABLED=false
 
 Throttling variables: `THROTTLE_LIMIT` (default `60`), `THROTTLE_TTL` in ms (default `60000`), `THROTTLE_ENABLED` (default `true`) and `TRUST_PROXY` (Express trust-proxy hop count, default `0`; set `1` behind ALB so the limit is per client rather than global). The throttling e2e file overrides the limits in-process (`THROTTLE_LIMIT=3`) so it does not affect other e2e files.
 
-For such cases, we can use a dedicated `.env.test` file that overrides values from `.env.common` specifically for test
+For such cases, we can use a dedicated `.env.test` file that overrides values from `.env.local` specifically for test
 execution.
 
 ## Secret Management
@@ -91,8 +91,8 @@ Sensitive secrets such as:
 - JWT secrets
 - third-party credentials
 
-are never stored in `.env.common` or baked into the Docker image. `.env.common` holds non-secret defaults only; for local
-development put secrets in `.env`. The image contains neither `.env` nor `.env.common`.
+are never stored in `.env.local` or baked into the Docker image. `.env.local` holds non-secret defaults only; for local
+development put secrets in `.env`. The image contains neither `.env` nor `.env.local`.
 
 Instead, secrets are injected directly into the container at runtime using Terraform.
 
@@ -109,15 +109,15 @@ This significantly reduces the attack surface compared to storing secrets in env
 
 ## NestJS Configuration Setup
 
-In this project, NestJS loads configuration from both `.env` and `.env.common`.
+In this project, NestJS loads configuration from both `.env` and `.env.local`.
 
-`.env` takes precedence over `.env.common`.
+`.env` takes precedence over `.env.local`.
 
 Example configuration:
 
 ```typescript
 ConfigModule.forRoot({
-  envFilePath: [join(process.cwd(), '.env'), join(process.cwd(), '.env.common')],
+  envFilePath: [join(process.cwd(), '.env'), join(process.cwd(), '.env.local')],
 });
 ```
 
@@ -128,14 +128,14 @@ config({
   override: false,
   path: [
     join(process.cwd(), '.env'),
-    join(process.cwd(), '.env.common'),
+    join(process.cwd(), '.env.local'),
   ],
 });
 ```
 
 This ensures that:
 
-1. `.env.common` provides default values
+1. `.env.local` provides default values
 2. `.env` can override them locally if needed
 
 ## Structured Configuration Modules

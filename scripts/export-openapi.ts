@@ -12,7 +12,7 @@ const OUTPUT_PATH = join(process.cwd(), 'docs', 'openapi.json');
 // The document is built from decorators only, so these placeholders never reach a real service.
 // Redis clients try to connect when constructed, so expect ECONNREFUSED log lines when Redis is not running;
 // they are harmless because the process exits right after the document is built.
-// Every config value without a default is listed, so the export works without any .env file (CI has only .env.common).
+// Every config value without a default is listed, so the export works without any .env file (CI has only .env.local).
 process.env.JWT_SECRET ??= 'openapi-export-placeholder-secret-00';
 process.env.DATABASE_NAME ??= 'openapi-export';
 process.env.DATABASE_PASSWORD ??= 'openapi-export-placeholder';

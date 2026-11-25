@@ -2,7 +2,7 @@
 
 ## instrument.ts is the first import
 
-- **What:** `src/main.ts` starts with `import './instrument';`, before any NestJS import; `instrument.ts` loads `.env` and `.env.common` itself with `dotenv`.
+- **What:** `src/main.ts` starts with `import './instrument';`, before any NestJS import; `instrument.ts` loads `.env` and `.env.local` itself with `dotenv`.
 - **Where:** `src/main.ts`, `src/instrument.ts` (comment at the top).
 - **Why:** Sentry and OpenTelemetry patch `http`, `express`, `pg` and `ioredis` at require time, so they must run before those modules load; `ConfigModule` is not available yet, so the env files are read with the same precedence by hand.
 - **If cleaned up:** moving the import below another import silently drops the auto-instrumentation and Sentry request data.

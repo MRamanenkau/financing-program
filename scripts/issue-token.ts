@@ -11,7 +11,7 @@ import { AuthService } from '../src/modules/auth/auth.service';
 const issueTokenModule: DynamicModule = {
   imports: [
     ConfigModule.forRoot({
-      envFilePath: [join(process.cwd(), '.env'), join(process.cwd(), '.env.common')],
+      envFilePath: [join(process.cwd(), '.env'), join(process.cwd(), '.env.local')],
       isGlobal: true,
       load: [authConfig],
     }),

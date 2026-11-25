@@ -61,7 +61,7 @@ Jest runs global setup before that `beforeAll`, so the broker address is set bef
 
 ### Containers and topics
 
-`test/setup/setup.flow.global.ts` follows `test/setup/setup.global.ts`: shutdown env defaults, dotenv (`.env.test` then `.env.common`, `override: false`), `JWT_SECRET` default, PostgreSQL `postgres:latest` database `test` / user `test` / password `test`, Redis `redis:latest`, the same `DATABASE_*` and `REDIS_*` env, the same `global` handles, then `npx prisma migrate reset --force` and `prisma db seed`.
+`test/setup/setup.flow.global.ts` follows `test/setup/setup.global.ts`: shutdown env defaults, dotenv (`.env.test` then `.env.local`, `override: false`), `JWT_SECRET` default, PostgreSQL `postgres:latest` database `test` / user `test` / password `test`, Redis `redis:latest`, the same `DATABASE_*` and `REDIS_*` env, the same `global` handles, then `npx prisma migrate reset --force` and `prisma db seed`.
 
 After those two containers, start Kafka from `@testcontainers/kafka` `12.2.1`:
 

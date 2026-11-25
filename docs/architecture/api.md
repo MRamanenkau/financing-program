@@ -115,7 +115,7 @@ Defined in `ErrorCodes` but not returned by any route today: `USER_NOT_FOUND`, `
 
 Global `UserThrottlerGuard` applied to all routes except the health, metrics and version routes (`@SkipThrottle()`). The bucket key is the user id from a valid Bearer token, else the client IP (`req.ip`, see `TRUST_PROXY`). State lives in Redis, with a per-instance in-memory fallback while Redis is unreachable (`ThrottlerStorage`, same rules as the Redis script). Rate limiting is off when `THROTTLE_ENABLED=false`.
 
-Code defaults: `THROTTLE_LIMIT=60` requests per `THROTTLE_TTL=60000` ms. `.env.common` overrides them locally with `10` per `20000` ms. Per-route overrides: login 5 per minute. A throttled request returns 429 `TOO_MANY_REQUESTS`.
+Code defaults: `THROTTLE_LIMIT=60` requests per `THROTTLE_TTL=60000` ms. `.env.local` overrides them locally with `10` per `20000` ms. Per-route overrides: login 5 per minute. A throttled request returns 429 `TOO_MANY_REQUESTS`.
 
 ---
 
@@ -249,7 +249,7 @@ The value is `APP_VERSION`, which defaults to the `version` in `package.json`.
 
 ## Swagger UI
 
-Available when `NODE_ENV` is not `production` and `SWAGGER_ENABLED=true`, at the path configured by `SWAGGER_ENDPOINT` (code default `docs`; `.env.common` sets `/docs`).
+Available when `NODE_ENV` is not `production` and `SWAGGER_ENABLED=true`, at the path configured by `SWAGGER_ENDPOINT` (code default `docs`; `.env.local` sets `/docs`).
 Powered by Scalar (`@scalar/nestjs-api-reference`). Includes Bearer auth input for testing protected routes.
 
 The contract is committed as `docs/openapi.json`. After any change to routes, DTOs or Swagger decorators run

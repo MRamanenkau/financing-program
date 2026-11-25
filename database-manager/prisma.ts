@@ -7,7 +7,7 @@ import { PrismaClient } from './generated/client';
 
 config({
   override: false,
-  path: [join(process.cwd(), '.env'), join(process.cwd(), '.env.common')],
+  path: [join(process.cwd(), '.env'), join(process.cwd(), '.env.local')],
 });
 
 assertDatabaseHost();

@@ -12,7 +12,7 @@ process.env.SHUTDOWN_INFLIGHT_TIMEOUT_MS ??= '1000';
 
 config({
   override: false,
-  path: [join(process.cwd(), '.env.test'), join(process.cwd(), '.env.common')],
+  path: [join(process.cwd(), '.env.test'), join(process.cwd(), '.env.local')],
 });
 
 process.env.JWT_SECRET ??= 'e2e-test-jwt-secret-0123456789ab';

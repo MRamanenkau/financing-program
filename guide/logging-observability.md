@@ -207,7 +207,7 @@ npm run db:migration:deploy && npm run db:seed   # once, needs DATABASE_PORT=533
 docker compose down                              # stop the stack, volumes are kept
 ```
 
-The `production` container reads `.env.common` and `.env` through `env_file`, and compose `environment:` overrides
+The `production` container reads `.env.local` and `.env` through `env_file`, and compose `environment:` overrides
 what must differ inside the network: `DATABASE_HOST=database`, `DATABASE_PORT=5432`, `REDIS_HOST=cache`,
 `OTEL_EXPORTER_OTLP_ENDPOINT=http://tempo:4318` and `LOG_PRETTY=false` (JSON lines, so Promtail and the Loki trace
 link can parse them). `JWT_SECRET` falls back to the non-secret value `local-dev-only-jwt-secret-0123456789` when it

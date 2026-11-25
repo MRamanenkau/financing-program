@@ -4,7 +4,7 @@
   "description": "Program capacity and invoice reservation API shell.",
   "repository": {
     "type": "git",
-    "url": "https://github.com/prod-forge/backend.git"
+    "url": "git@github.com:MRamanenkau/financing-program.git"
   },
   "license": "MIT",
   "author": "Maksim Ramanenkau",

@@ -119,7 +119,7 @@ the `NodeSDK` started by `src/tracing.ts` (also from `instrument.ts`, before `Se
 errors to the active span. See
 [Coexistence with Sentry](logging-observability.md#coexistence-with-sentry).
 Because it runs before `ConfigModule`, `instrument.ts` reads `SENTRY_DSN`, `SENTRY_ENABLED`, `SENTRY_IGNORED_ERRORS`,
-`NODE_ENV` and `APP_VERSION` from the process environment (plus `.env` / `.env.common` locally) itself. `SENTRY_DSN` is
+`NODE_ENV` and `APP_VERSION` from the process environment (plus `.env` / `.env.local` locally) itself. `SENTRY_DSN` is
 optional. The SDK is initialized only when `SENTRY_DSN` is set
 and `SENTRY_ENABLED` is exactly `true`; otherwise nothing is sent. `instrument.ts` and `sentryConfig` (which the
 exception filter uses) share the same predicate, `isSentryEnabled` in `src/modules/sentry/sentry-enabled.ts`, so the SDK
