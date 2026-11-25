@@ -63,17 +63,16 @@ It provides:
 
 The API contract is committed as `docs/openapi.json`. It is generated from the controllers and DTO decorators by
 `npm run openapi:export`, which needs neither Postgres nor Redis nor real secrets nor any `.env` file: the script sets a
-placeholder (`??=`, so real values still win) for every config value that has no default. The clients keep their request and
-response types by hand today (generating them from this file is a documented option in the frontend guide), so this
-file is the single source of truth for the HTTP surface.
+placeholder (`??=`, so real values still win) for every config value that has no default. This file is the single source
+of truth for the HTTP surface.
 
 Rules:
 
 - any change to a route, DTO or Swagger decorator must be followed by `npm run openapi:export` and the updated
   `docs/openapi.json` must be committed in the same change
 - `npm run openapi:check` regenerates the document in memory and fails when it differs from the committed file
-- the e2e test `test/openapi.e2e-spec.ts` fails with the same hint when the committed file has drifted, so CI blocks a
-  contract change that was not exported
+- the e2e test `test/openapi.e2e-spec.ts` fails with the same hint when the committed file has drifted, so the release
+  workflow blocks a contract change that was not exported
 
 The interactive reference (Scalar) is served at `SWAGGER_ENDPOINT` outside production and is not protected by
 credentials.
@@ -87,13 +86,8 @@ all possible outcomes.
 
 ### CHANGELOG.md
 
-Tracks the evolution of the project:
-
-- new features
-- bug fixes
-- breaking changes
-
-This file helps developers understand how the system evolved over time.
+Records past releases: new features, bug fixes and breaking changes. Update it when you ship a version so later
+readers can see how the system evolved.
 
 ### Incident Log
 

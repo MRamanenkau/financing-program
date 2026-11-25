@@ -9,6 +9,39 @@ datasource db {
   provider = "postgresql"
 }
 
+enum ApplicationStatus {
+  pending_for_approval
+  approved
+  rejected
+}
+
+enum ReservationStatus {
+  open
+  closed
+}
+
+enum ReleaseIntent {
+  repayment
+  cancellation
+}
+
+enum LetterKind {
+  application
+  release
+}
+
+enum InboxDisposition {
+  applied
+  rejected
+  rejected_insufficient
+  skipped
+}
+
+enum AttemptOutcome {
+  success
+  refusal
+}
+
 model User {
   id        String   @id @default(uuid()) @db.Uuid()
   email     String   @unique
@@ -17,4 +50,166 @@ model User {
   updatedAt DateTime @default(now()) @updatedAt
 
   @@index([createdAt])
+}
+
+model Program {
+  id             String   @id @db.VarChar(128)
+  currency       String   @db.Char(3)
+  limitMinor     BigInt
+  reservedMinor  BigInt
+  availableMinor BigInt
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @default(now()) @updatedAt
+
+  applications Application[]
+  reservations Reservation[]
+  letters      OutboxLetter[]
+}
+
+model Application {
+  id              String            @id @default(uuid()) @db.Uuid()
+  programId       String            @db.VarChar(128)
+  invoiceId       String            @db.VarChar(128)
+  userId          String
+  amountMinor     BigInt
+  invoiceCurrency String            @db.Char(3)
+  status          ApplicationStatus
+  reservationId   String?           @unique @db.Uuid()
+  occurredAt      DateTime          @default(now())
+
+  program             Program                @relation(fields: [programId], references: [id])
+  reservation         Reservation?           @relation("ApplicationOpenedReservation", fields: [reservationId], references: [id])
+  openedReservation   Reservation?           @relation("ReservationFromApplication")
+  occupancy           InvoiceOccupancy?
+  letter              OutboxLetter?
+  idempotencySnapshot ApplicationIdempotency?
+
+  @@index([userId, occurredAt])
+  @@index([programId, invoiceId, status])
+}
+
+model Reservation {
+  id                      String            @id @default(uuid()) @db.Uuid()
+  applicationId           String            @unique @db.Uuid()
+  programId               String            @db.VarChar(128)
+  invoiceId               String            @db.VarChar(128)
+  invoiceAmountMinor      BigInt
+  invoiceCurrency         String            @db.Char(3)
+  programAmountMinor      BigInt
+  programCurrency         String            @db.Char(3)
+  rate                    String?
+  outstandingInvoiceMinor BigInt
+  outstandingProgramMinor BigInt
+  status                  ReservationStatus
+  causeId                 String            @db.VarChar(128)
+  occurredAt              DateTime
+
+  program               Program            @relation(fields: [programId], references: [id])
+  application           Application        @relation("ReservationFromApplication", fields: [applicationId], references: [id])
+  openedByApplication   Application?       @relation("ApplicationOpenedReservation")
+  occupancy             InvoiceOccupancy?
+  releases              Release[]
+  pendingRelease        Release?           @relation("PendingRelease")
+  repaymentAttempts     RepaymentAttempt[]
+  letters               OutboxLetter[]
+}
+
+model Release {
+  id                  String            @id @default(uuid()) @db.Uuid()
+  reservationId       String            @db.Uuid()
+  repaymentId         String            @unique @db.VarChar(128)
+  intent              ReleaseIntent
+  amountMinor         BigInt
+  invoiceCurrency     String            @db.Char(3)
+  userId              String
+  status              ApplicationStatus
+  occurredAt          DateTime          @default(now())
+  freedProgramMinor   BigInt?
+  rate                String?
+  causeId             String?           @db.VarChar(128)
+  decidedAt           DateTime?
+  pendingReservationId String?          @unique @db.Uuid()
+
+  reservation      Reservation       @relation(fields: [reservationId], references: [id])
+  pendingOn        Reservation?      @relation("PendingRelease", fields: [pendingReservationId], references: [id])
+  letter           OutboxLetter?
+  repaymentAttempt RepaymentAttempt?
+}
+
+model InvoiceOccupancy {
+  invoiceId     String  @id @db.VarChar(128)
+  programId     String  @db.VarChar(128)
+  applicationId String  @unique @db.Uuid()
+  reservationId String? @unique @db.Uuid()
+
+  application Application  @relation(fields: [applicationId], references: [id])
+  reservation Reservation? @relation(fields: [reservationId], references: [id])
+}
+
+model OutboxLetter {
+  id                 String     @id @default(uuid()) @db.Uuid()
+  kind               LetterKind
+  programId          String     @db.VarChar(128)
+  invoiceId          String     @db.VarChar(128)
+  applicationId      String?    @unique @db.Uuid()
+  releaseId          String?    @unique @db.Uuid()
+  reservationId      String?    @db.Uuid()
+  causeId            String     @db.VarChar(128)
+  userId             String
+  invoiceAmountMinor BigInt
+  invoiceCurrency    String     @db.Char(3)
+  occurredAt         DateTime
+  publishedAt        DateTime?
+
+  program     Program      @relation(fields: [programId], references: [id])
+  application Application? @relation(fields: [applicationId], references: [id])
+  release     Release?     @relation(fields: [releaseId], references: [id])
+  reservation Reservation? @relation(fields: [reservationId], references: [id])
+
+  @@index([publishedAt, programId, occurredAt, id])
+}
+
+model InboxMessage {
+  messageId   String           @id @db.VarChar(128)
+  programId   String           @db.VarChar(128)
+  type        String
+  payload     Json
+  storedAt    DateTime         @default(now())
+  appliedAt   DateTime?
+  disposition InboxDisposition?
+  poison      Boolean          @default(false)
+}
+
+model ApplicationIdempotency {
+  userId         String
+  idempotencyKey String            @db.VarChar(128)
+  programId      String            @db.VarChar(128)
+  invoiceId      String            @db.VarChar(128)
+  amountMinor    BigInt
+  currency       String            @db.Char(3)
+  outcome        AttemptOutcome
+  applicationId  String?           @unique @db.Uuid()
+  errorCode      String?
+  snapshot       Json
+  createdAt      DateTime          @default(now())
+
+  application Application? @relation(fields: [applicationId], references: [id])
+
+  @@id([userId, idempotencyKey])
+}
+
+model RepaymentAttempt {
+  repaymentId   String         @id @db.VarChar(128)
+  reservationId String         @db.Uuid()
+  intent        ReleaseIntent
+  amountMinor   BigInt
+  currency      String         @db.Char(3)
+  outcome       AttemptOutcome
+  releaseId     String?        @unique @db.Uuid()
+  errorCode     String?
+  snapshot      Json
+  createdAt     DateTime       @default(now())
+
+  reservation Reservation @relation(fields: [reservationId], references: [id])
+  release     Release?    @relation(fields: [releaseId], references: [id])
 }

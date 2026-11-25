@@ -103,8 +103,8 @@ string) and the trace ID, and never the request body. Body parsers run before th
 the pino `redact` configuration (`src/logger/log-redact.ts`) replaces `req.body.password`, `req.body.email` and
 `req.body.token` with `[REDACTED]`. Keep `LOG_LEVEL` at `info` or above in production anyway.
 
-Client-submitted log intake was removed with the Todo sample. Application logs still omit query strings on the request
-path and redact sensitive body fields through `src/logger/log-redact.ts`.
+Application logs omit query strings on the request path and redact sensitive body fields through
+`src/logger/log-redact.ts`.
 
 ## Trace ID
 
@@ -197,8 +197,7 @@ The stack consists of the following components:
 ## Running the Stack Locally
 
 `docker-compose.yml` runs the app together with the full stack on one `backend` network. All images are pinned
-(Prometheus `v3.5.0`, Grafana `12.2.0`, Loki and Promtail `3.5.0`, Tempo `2.8.2`), and the versions match the
-monitoring host in `prod-forge/terraform`.
+(Prometheus `v3.5.0`, Grafana `12.2.0`, Loki and Promtail `3.5.0`, Tempo `2.8.2`).
 
 ```shell
 npm run db:generate                              # clean clone only; also needs .env, see README Getting started
@@ -341,10 +340,9 @@ docker run --rm --entrypoint promtool -v "$PWD/observability/prometheus:/etc/pro
   prom/prometheus:v3.5.0 check rules /etc/prometheus/alerts.yml
 ```
 
-Locally the alerts are visible in Prometheus (`/alerts`) and Grafana only. In AWS the same rules run on the monitoring
-host (`prod-forge/terraform` keeps a copy; this repository is the source of truth), still without Alertmanager, and
-paging goes through CloudWatch alarms on the ALB, ECS and RDS that notify an SNS topic. Routing these Prometheus alerts
-to SNS through Alertmanager is planned for phase 2b.
+Locally the alerts are visible in Prometheus (`/alerts`) and Grafana only. In AWS the same rules are the source of
+truth for the monitoring host, still without Alertmanager, and paging goes through CloudWatch alarms on the ALB, ECS
+and RDS that notify an SNS topic. Routing these Prometheus alerts to SNS through Alertmanager is planned for phase 2b.
 
 ## Why Observability Matters
 

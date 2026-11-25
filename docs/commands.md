@@ -14,7 +14,7 @@ Commands for working with the project. How to add code is in [architecture/patte
 | PostgreSQL | 18        | Or via Docker Compose                  |
 | Redis      | 8         | Or via Docker Compose                  |
 
-CI and the Docker image use Node.js 26.13.0, the current LTS (`NODE_VERSION` in the workflows, `node:26.13.0-alpine` in the `Dockerfile`). Local development on Node 24.15 or newer still works.
+The Docker image uses Node.js 26.13.0, the current LTS (`node:26.13.0-alpine` in the `Dockerfile`). Local development on Node 24.15 or newer still works.
 
 ---
 
@@ -27,7 +27,7 @@ npm install
 npm run db:generate
 ```
 
-`npm install` does not generate the Prisma client (`database-manager/generated/` is gitignored), and there is no postinstall hook. Run `npm run db:generate` once on a fresh clone; without it `npm run lint` and `npm test` fail with `Cannot find module '.../database-manager/generated/client'`. CI and the Dockerfile run it already.
+`npm install` does not generate the Prisma client (`database-manager/generated/` is gitignored), and there is no postinstall hook. Run `npm run db:generate` once on a fresh clone; without it `npm run lint` and `npm test` fail with `Cannot find module '.../database-manager/generated/client'`. The Dockerfile runs it during the image build.
 
 ### 2. Start infrastructure
 
@@ -184,7 +184,6 @@ npm run test:debug         # Unit tests in band with the Node inspector
 npm run test:e2e           # E2E tests (Testcontainers)
 npm run test:e2e:cov       # E2E with coverage
 npm run test:e2e:flow      # Capacity local-sequence e2e (PostgreSQL, Redis, Kafka)
-npm run test:load          # k6 smoke test (load/k6-smoke.js; needs k6)
 
 # Tokens
 npm run token:issue -- <userId>   # Sign a JWT for a user id
@@ -215,14 +214,6 @@ npm run test:e2e
 ```
 
 `npm run test:e2e:flow` is a separate Jest run (`test/setup/jest-flow-e2e.json`). It starts PostgreSQL, Redis, and a Kafka container, then runs only `test/capacity-flow.e2e-spec.ts`. The suite walks the pending-approval local sequence (submit, applications list, invoice decision, blocked second release, letters with token `userId`). It is not part of `npm run test:e2e`. Coverage contract: [docs/plans/001-program-capacity/01-local-sequence-e2e/01-harness-and-coverage.md](./plans/001-program-capacity/01-local-sequence-e2e/01-harness-and-coverage.md).
-
-### Load tests
-
-```bash
-npm run test:load          # k6 run load/k6-smoke.js; needs k6 and a migrated, seeded database
-```
-
-`load/docker-compose.load.yml` and `guide/testing.md` ("Load Testing") describe the setup.
 
 ### Coverage
 
@@ -297,35 +288,17 @@ Check alert rules after editing: `docker run --rm --entrypoint promtool -v "$PWD
 Commits follow [Conventional Commits](https://www.conventionalcommits.org/). Allowed types (`.commitlintrc.cjs`): `ci`, `chore`, `docs`, `feat`, `fix`, `perf`, `refactor`, `revert`, `style`.
 
 ```
-feat: add pagination to todo list
-fix: return 404 for a todo of another user
+feat: add application list endpoint
+fix: return 401 for an unknown login email
 docs: update architecture overview
 chore: bump prisma
 ```
 
-`commitlint` enforces this on every commit. The `release` script uses commit history to auto-generate changelogs.
-
----
-
-## Release
-
-```bash
-npm run release
-```
-
-Runs `release/before-release.ts` (an interactive checklist), then `release-it` (must run on a clean `main`) with:
-
-- `npm run lint` before the bump
-- `npm run build` and `npm run openapi:export` (staging `docs/openapi.json`) after the bump
-- Conventional changelog generation (`CHANGELOG.md`, never edited by hand)
-- Release commit `chore(release): v<version>`, git tag `v<version>` and push
-- GitHub release (no npm publish)
-
-The pushed `v*` tag starts `.github/workflows/cd.yml`, which deploys to AWS (`guide/release-management.md`).
+`commitlint` enforces this on every commit.
 
 ---
 
 ## Rules
 
 - For an isolated change, run only the affected spec file (`npm test -- <path>`; plain `npx jest` lacks `--experimental-vm-modules` and fails on specs that import `@nestjs/*`); do not run the full suite for a single file change.
-- Never run `npm run release` or push a `v*` tag without an explicit request.
+- Never push a `v*` tag without an explicit request.

@@ -1,4 +1,4 @@
-# Source of truth for the terraform copy (prod-forge/terraform/infrastructure/observability/prometheus/alerts.yml).
+# Source of truth for Prometheus alert rules used by this service.
 groups:
   - name: backend
     rules:

@@ -24,6 +24,6 @@
 ## npm removed from the production image
 
 - **What:** the production stage deletes `/usr/local/lib/node_modules/npm`, `npm` and `npx` after `npm ci --omit=dev --ignore-scripts`.
-- **Where:** `Dockerfile` (production stage, with a comment); `ecs/migration-task.json` (`"command": ["node_modules/.bin/prisma", "migrate", "deploy"]`); `CMD ["node", "dist/src/main.js"]`.
-- **Why:** nothing runs through npm at runtime, and the npm bundled with the base image carries its own dependency tree that image scans keep flagging (the Trivy step in CI fails on HIGH/CRITICAL).
-- **If cleaned up:** keeping npm brings the scan findings back. Changing the container or migration command to `npm run ...` fails at runtime, because there is no npm in the image.
+- **Where:** `Dockerfile` (production stage, with a comment); `CMD ["node", "dist/src/main.js"]`.
+- **Why:** nothing runs through npm at runtime, and the npm bundled with the base image carries its own dependency tree that image scanners keep flagging.
+- **If cleaned up:** keeping npm brings the scan findings back. Changing the container command to `npm run ...` fails at runtime, because there is no npm in the image.

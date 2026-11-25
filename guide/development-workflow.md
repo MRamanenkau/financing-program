@@ -53,7 +53,7 @@ This makes it easier to trace changes back to project tasks.
 
 Commit messages follow commitlint / conventional commit standards.
 
-This improves readability and allows automatic changelog generation.
+This improves readability and keeps the history easy to scan.
 
 Example:
 
@@ -109,7 +109,7 @@ The goal is to keep the `main` branch:
 - clean
 - linear
 - easy to read
-- suitable for automated changelog generation
+- suitable for writing clear release notes
 
 With this approach, all commits from a feature branch are combined into **a single commit** before being added to
 `main`.
@@ -160,8 +160,7 @@ A clean and structured commit history becomes extremely valuable when the projec
 
 This approach allows us to:
 
-- generate **automated changelogs**
-- simplify release notes
+- write clear release notes from the commit history
 - make code history easier to navigate
 - clearly see which commits introduced specific features
 

@@ -43,7 +43,7 @@
 
 ## Knip exceptions
 
-- **What:** Knip ignores `src/**/*.enum.ts` and `src/error-handler/errors/common.errors.ts`, and the `k6` binary and dependency.
+- **What:** Knip ignores `src/**/*.enum.ts` and `src/error-handler/errors/common.errors.ts`.
 - **Where:** `knip.json`.
-- **Why:** `k6` is a system binary run by `npm run test:load`, not an npm package. For the ignored files the reason is not documented (inference: they export members kept for completeness, such as error classes not thrown yet).
-- **If cleaned up:** `npm run knip` (pre-push and CI) fails.
+- **Why:** the reason is not documented (inference: they export members kept for completeness, such as error classes not thrown yet).
+- **If cleaned up:** `npm run knip` (pre-push) fails.

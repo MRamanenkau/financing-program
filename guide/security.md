@@ -165,18 +165,3 @@ routing is (`/METRICS` reaches the scrape handler) while the ALB listener rule t
 ### Disabling
 
 Set `THROTTLE_ENABLED=false` to turn rate limiting off (for example in local development). It is `true` by default.
-
-## File Upload Security
-
-If your API accepts file uploads, additional validation and sanitization are required.
-
-Simply validating file type is not enough.
-
-For example, SVG files may contain embedded JavaScript code. If such files are processed by server-side tools (e.g.,
-rendering libraries), malicious code could potentially be executed.
-
-Therefore uploaded files should always be:
-
-- validated
-- sanitized
-- safely processed

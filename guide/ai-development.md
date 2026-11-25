@@ -38,7 +38,7 @@ At minimum, your project should include:
 - ESLint and Prettier
 - a pre-commit hook for fast checks on staged files
 - a pre-push hook for slower checks on the whole project
-- CI checks
+- local pre-release checks before shipping a version
 
 This repository uses Husky with three hooks:
 
@@ -57,7 +57,7 @@ what lets you accept a large AI-generated change with confidence. In this reposi
 `package.json` sets 80% for branches, functions, lines and statements, and the `pre-push` hook runs `npm run test:cov`,
 so a push that drops the unit tests below the line is rejected.
 
-Your CI pipeline should validate:
+Before a release, validate locally:
 
 - linting
 - formatting
@@ -65,12 +65,13 @@ Your CI pipeline should validate:
 - unit tests
 - e2e tests
 - the API contract
-- dependency and image vulnerabilities
+- dependency advisories
 
 E2E tests against real infrastructure are an important part of the backend quality pipeline. This project starts
 PostgreSQL and Redis with Testcontainers for every e2e run, so generated queries, migrations and cache logic are checked
-against the real services, not against mocks. CI also fails when the committed `docs/openapi.json` no longer matches the
-controllers, so an agent cannot change the HTTP contract by accident.
+against the real services, not against mocks. `npm run openapi:check` and `test/openapi.e2e-spec.ts` fail when the
+committed `docs/openapi.json` no longer matches the controllers, so an agent cannot change the HTTP contract by
+accident.
 
 The goal is simple: low-quality code should not be able to enter the repository.
 
@@ -200,12 +201,12 @@ npm run openapi:check  # fails when docs/openapi.json no longer matches the code
 ## Rules
 
 - For an isolated change, run only the affected spec file: `npm test -- src/features/users/users.service.spec.ts` (plain `npx jest` lacks the `--experimental-vm-modules` flag the script sets and fails on specs that import `@nestjs/*`).
-- Never run `npm run release` without an explicit request.
+- Never push a `v*` tag without an explicit request.
 ````
 
 This repository follows the layout above in [docs/](../docs/). It omits `benchmarks/`, keeps the committed HTTP
-contract [docs/openapi.json](../docs/openapi.json) next to the agent docs, and the public roadmap stays in
-[roadmap.md](../roadmap.md).
+contract [docs/openapi.json](../docs/openapi.json) next to the agent docs, and lists deferred work in
+[docs/open-issues/](../docs/open-issues/README.md).
 
 ### Tune your harness
 
@@ -236,7 +237,7 @@ or critical, you can do without it and implement the plan in one session yoursel
 
 Agent-side hooks run before the agent uses a tool and can block the action. This repository has Claude Code hooks in
 [`.claude/settings.json`](../.claude/settings.json): they deny edits of `database-manager/migrations/` (migration files
-are the history Prisma replays), `package-lock.json`, `.env*`, `CHANGELOG.md`, `dist/` and `coverage/`. A `Bash` matcher
+are the history Prisma replays), `package-lock.json`, `.env*`, `dist/` and `coverage/`. A `Bash` matcher
 is the place to block destructive commands such as `--legacy-peer-deps`, `git push --force` and `git reset --hard`; this
 repository does not configure one.
 
@@ -404,10 +405,11 @@ If edge cases are missing, ask the agent to extend the tests, or improve the imp
 AI-generated code goes through the same review as manually written code: personal review, team review and automated
 analysis.
 
-A review checklist in the repository ([REVIEW.md](../REVIEW.md) here) gives both people and agents the same criteria.
+Conventions live in [AGENTS.md](../AGENTS.md) and [Project Structure](project-structure.md); both people and agents use
+the same criteria.
 Tools such as [SonarCloud/SonarQube](https://www.sonarsource.com/products/sonarqube/cloud/) add static analysis on pull
 requests; this project includes `eslint-plugin-sonarjs` in its ESLint configuration, so a subset of SonarQube-style
-rules runs on every commit through lint-staged and in CI.
+rules runs on every commit through lint-staged.
 
 ### Never Trust AI Blindly
 

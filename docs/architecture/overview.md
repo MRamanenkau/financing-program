@@ -6,8 +6,6 @@ This repository is a production-grade NestJS REST shell for the financing capaci
 
 **Stack:** Node.js 26 · NestJS 12 · TypeScript 6 · PostgreSQL 18 · Redis 8 · Prisma 7 · @prometheus-io/client · pino · Sentry
 
-The npm package name remains `prod-forge-todolist-backend` so CI and Docker keep working.
-
 ---
 
 ## Layer Diagram

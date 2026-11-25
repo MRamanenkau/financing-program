@@ -106,32 +106,18 @@ If the application needs to be rolled back, the database schema will still remai
 
 In container environments such as AWS ECS, this allows fast rollbacks by simply switching to a previous task revision.
 
-### Running Migrations in CI/CD
+### Applying Migrations
 
-Database migrations are executed during the deployment pipeline using a one-run ECS task.
-
-This means a temporary ECS task is launched using the same Docker image as the backend application, but instead of
-starting the server it performs a single operation - applying migrations.
-
-In practice, this is equivalent to launching a short-lived container that runs:
+This repository has no GitHub Actions job that applies migrations. Apply them intentionally against the target database
+before the new application version starts serving traffic:
 
 ```shell
 prisma migrate deploy
 ```
 
-After the migrations are applied, the task exits.
-
-This approach provides several advantages:
-
-- migrations run in the same environment as production
-- the exact same Docker image is used
-- no manual database access is required
-- deployment pipelines remain deterministic
-
-If additional operations are required - for example running database seeds - they can be executed using separate one-run
-ECS tasks.
-
-Each operational task remains isolated and predictable.
+Locally that is `npm run db:migration:deploy` (after the database is up). In a container environment, run the same
+command with the production image (the Prisma CLI is in the image; npm is not) against the same network and secrets as
+the application.
 
 ## Seeds
 

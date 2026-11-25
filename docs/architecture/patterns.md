@@ -119,7 +119,7 @@ Import the new `FeatureModule` in `src/app.module.ts`.
 
 - Unit tests: a co-located `*.spec.ts` next to the controller, service, repository, mapper and cache queries, with negative cases first (`AGENTS.md`, "Test Structure"). Put shared mocks under `src/mocks/` when more than one spec needs them.
 - E2E tests: `test/<feature>.e2e-spec.ts`.
-- HTTP contract: run `npm run openapi:export` and commit `docs/openapi.json`; `npm run openapi:check` (CI) and `test/openapi.e2e-spec.ts` fail when it is out of date. Update [api.md](api.md) in the same change.
+- HTTP contract: run `npm run openapi:export` and commit `docs/openapi.json`; `npm run openapi:check` and `test/openapi.e2e-spec.ts` fail when it is out of date. Update [api.md](api.md) in the same change.
 
 ---
 

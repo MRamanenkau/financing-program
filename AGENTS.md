@@ -159,13 +159,13 @@ Agent reference docs live in `docs/`; the human guide lives in `guide/`:
 - `docs/goal.md` — what the project is and what it must achieve
 - `docs/requirements.md` — accepted financing capacity context; not an implementation plan
 - `docs/architecture/` — layers, modules, request lifecycle, observability (`overview.md`), endpoints, envelope and error codes (`api.md`), Prisma models, indexes and migrations (`data-schema.md`), how to add a feature, endpoint or migration (`patterns.md`)
-- `docs/commands.md` — setup, environment variables, running, testing, linting, Docker, release, commit convention
+- `docs/commands.md` — setup, environment variables, running, testing, linting, Docker, commit convention
 - `docs/openapi.json` — the committed HTTP contract, regenerated with `npm run openapi:export`, never edited by hand
 - `docs/restrictions/` — constraints of this project, with the reason and where each is enforced
 - `docs/plans/` — what is being implemented now
 - `docs/ideas/` — raw high-level ideas
-- `docs/roadmap/` — ideas scheduled into versions; the public list of open work is `roadmap.md`
-- `docs/open-issues/` — deferred known problems
+- `docs/roadmap/` — ideas scheduled into versions
+- `docs/open-issues/` — deferred known problems; the public list of open work
 - `docs/postmortem/` — attempts that did not work, and why
 - `docs/hacks/` — non-obvious decisions and shortcuts
 

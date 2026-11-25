@@ -8,9 +8,9 @@
 
 ## Overrides are temporary
 
-- **Rule:** an entry in `overrides` in `package.json` pins one patched transitive dependency under one named parent, and the roadmap tracks the upgrade that removes it. Do not add a global override.
+- **Rule:** an entry in `overrides` in `package.json` pins one patched transitive dependency under one named parent, and `docs/open-issues/` or `docs/roadmap/` tracks the upgrade that removes it. Do not add a global override.
 - **Reason:** `npm audit` flagged a transitive dependency the direct dependency had not patched yet (`guide/code-quality.md`).
-- **Where:** `package.json` (`overrides`, empty since the NestJS 12 upgrade removed the `multer` pin); `roadmap.md` tracks any new one.
+- **Where:** `package.json` (`overrides`, empty since the NestJS 12 upgrade removed the `multer` pin); `docs/open-issues/` or `docs/roadmap/` tracks any new one.
 
 ## Sentry and OpenTelemetry are upgraded together
 
@@ -20,8 +20,8 @@
 
 ## Node version
 
-- **Rule:** CI and the image run Node.js 26.13.0 (LTS); `engines` keeps `>=24.15.0` (npm `>=11.0.0`), so local machines on Node 24 LTS still install and run the project. Bump the image and both workflows together.
-- **Where:** `package.json` (`engines`); `NODE_VERSION: 26.13.0` in `.github/workflows/ci.yml` and `.github/workflows/cd.yml`; `node:26.13.0-alpine` in the `Dockerfile`.
+- **Rule:** the Docker image runs Node.js 26.13.0 (LTS); `engines` keeps `>=24.15.0` (npm `>=11.0.0`), so local machines on Node 24 LTS still install and run the project. Bump the image together with any documented Node pin.
+- **Where:** `package.json` (`engines`); `node:26.13.0-alpine` in the `Dockerfile`.
 
 ## `@types/node` follows the `engines` minimum
 
