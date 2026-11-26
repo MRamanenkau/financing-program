@@ -50,7 +50,7 @@ Map every accepted requirement onto the specification that owns it and the test 
 | FR-9 | 01, 09 | Convert at approval with `FX_RATES` |
 | FR-10 | 03, 09 | Submit no move; approve moves |
 | FR-11 | 09 | Insufficient available rejects application |
-| FR-12 | 03, 09 | Unknown program, non-positive amount, zero conversion |
+| FR-12 | 03, 09 | Unknown program and non-positive amount on submit. Zero program-currency conversion is rejected at apply, because the rate is read then |
 | FR-13 | 01, 09 | Missing or bad env rate rejects approval |
 | FR-14 | 01 | Same currency identity |
 | FR-15 | 03 | Pending response and applications list |
@@ -72,7 +72,7 @@ Map every accepted requirement onto the specification that owns it and the test 
 | FR-31 | 06 | Consume Kafka |
 | FR-32 | 07 | Limit cannot be updated |
 | FR-33 | 06, 08 | One invoice decision per message |
-| FR-34 | 05, 06 | Outbound immediate; inbound one invoice |
+| FR-34 | 05, 06 | Letter row committed with the submit. Kafka publish is the outbox poll, not a synchronous produce. Inbound is one invoice per message |
 | FR-35 | 08, 09 | Unknown or not-pending skipped |
 | FR-36 | 09 | Apply one transaction |
 | FR-37 | 06, 09 | Redelivery and not-pending change nothing |
@@ -103,11 +103,14 @@ Map every accepted requirement onto the specification that owns it and the test 
 | FR-62 | 11 | Bearer required |
 | FR-63 | 03, 11 | Any token; list scoped to user |
 | FR-64 | 11 | Health unauthenticated |
-| FR-65 | 11 | Local stack with fixture and `FX_RATES` |
+| FR-65 | 11 | Local stack with fixture. `FX_RATES` is available for cross-currency approval and is not required to boot |
 | NFR-1..4 | 01, 09, 10 | Money and atomicity |
 | NFR-5..7 | 02, 10 | Consistency under load |
 | NFR-8..12 | 05, 06 | Messaging |
-| NFR-13..16 | 06, 11 | Failure behavior |
+| NFR-13 | 06 | Database down: no inbound ack |
+| NFR-14 | 05, 11 | Kafka down: submits and reads continue, letters wait |
+| NFR-15 | 03, 04 | Stable refusal codes, position unchanged |
+| NFR-16 | 06 | Poison retained, later messages continue |
 | NFR-17..19 | 11 | Security |
 | NFR-20..23 | 05, 11 | Operations |
 | NFR-24..25 | 02, 05, 09 | Audit and retention |
@@ -144,21 +147,22 @@ The following former owners are gone and must not be reintroduced:
 
 | Spec | Calls |
 | --- | --- |
-| 01 | AC-1 closed currencies; AC-7 convert formula; AC-8 unsupported rate; AC-12 rate immutability |
+| 01 | AC-1 closed currencies; AC-7 convert formula; AC-8 unsupported rate; AC-12 rate immutability; AC-13 FX codes are not HTTP |
 | 02 | AC-6 no cache; AC-12 currency/limit immutability; AC-13 stored reserved column |
-| 03 | AC-2 Idempotency-Key header; AC-3 route names |
-| 04 | AC-1 intent enum; AC-4 repayment id rules |
+| 03 | AC-2 Idempotency-Key header scoped by `sub`; AC-3 routes and `reservationId`; AC-4 id character rules |
+| 04 | AC-1 intent enum and HTTP 200; AC-4 global repayment id; AC-5 which refusals are stored |
 | 05 | AC-12 no admin HTTP for outbox |
-| 06 | AC-1 consumer group id |
+| 06 | AC-1 consumer group id; AC-2 poison id and raw payload |
 | 07 | AC-1 fixture is the only create path in assessment |
 | 08 | AC-1 subject/decision enums |
-| 09 | AC-1 insufficient available rejects application; AC-2 completing release uses Final release |
-| 10 | AC-1 FOR NO KEY UPDATE; AC-2 Read Committed; AC-4 lock order |
-| 11 | Local sequence and auth calls as amended for pending flow |
+| 09 | AC-1 insufficient available rejects application; AC-2 completing release uses Final release; AC-3 partial overflow or zero |
+| 10 | AC-1 FOR NO KEY UPDATE; AC-2 Read Committed; AC-4 lock order; AC-5 unique-key loser re-reads |
+| 11 | AC-1 Kafka not in readiness; AC-2 public metrics and version; AC-9 local broker; AC-11 trace id; AC-12 Redis not a balance source |
+| design | [00-design.md](../00-design.md) AC-1..AC-8, confirmed with plan approval on 2026-11-26. Call numbers are local to each file |
 
 ## Open questions
 
-None across specifications 01–11 after the 2026-11-25 requirement changes.
+None. Idempotency scope, release HTTP status, poison encoding, apply-after-ack recovery, and partial-release overflow are decided in [00-design.md](../00-design.md) and the specifications that own them. Agent’s call numbers are local to each file.
 
 ## Acceptance criteria
 

@@ -1,5 +1,5 @@
 <!-- cspell:ignore VARCHAR SMALLINT -->
-**Status:** ⏸ hold · **Version:** unscheduled · **Date:** 2026-11-25 · **Modules:** `src/api/reservations`, `src/features/reservations`, `src/error-handler`, `database-manager` (proposed model only; the owner lands the migration)
+**Status:** ⏸ hold · **Version:** unscheduled · **Date:** 2026-11-26 · **Modules:** `src/api/reservations`, `src/features/reservations`, `src/error-handler`, `database-manager` (proposed model only; the owner lands the migration)
 
 # Specification: Release submit
 
@@ -40,16 +40,16 @@ Define partial release submit, final release submit, and cancellation submit of 
 - [01-money-and-fx.md](./01-money-and-fx.md) for amount constructors and final-release program-currency amount.
 - [02-program-position.md](./02-program-position.md) for the program row and the rule that Redis is never the source of limit, reserved, or available.
 - [03-reservation.md](./03-reservation.md) for the open reservation row.
-- [05-outbound-letters.md](./05-outbound-letters.md) for the `outbox_letter` row this command inserts.
+- [05-outbound-letters.md](./05-outbound-letters.md) for the `"OutboxLetter"` row this command inserts.
 
 ## Model
 
 ### Release command input
 
-- `reservationId` — the reservation UUID from an approved application.
-- `repaymentId` — opaque external repayment identity, length 1..128.
+- `reservationId` — the reservation UUID from an approved application. The client takes it from `GET /api/v1/applications`.
+- `repaymentId` — opaque external repayment identity. Length 1..128, no ASCII control character, and no `/`. Unique across all reservations, not only this one.
 - `intent` — `repayment` or `cancellation`.
-- `amount` — repaid amount in the invoice currency, as a movement amount from specification 01. Greater than zero.
+- `amount` — repaid amount in the invoice currency, as a movement amount from specification 01. Greater than zero. The currency must equal the reservation invoice currency.
 
 A rate must not appear on the request. A user id must not appear on the request. Extra properties are `DTO_VALIDATION_ERROR`.
 
@@ -67,7 +67,7 @@ A rate must not appear on the request. A user id must not appear on the request.
 | `status` | `pending_for_approval`, `approved`, or `rejected`. |
 | `occurredAt` | Submit commit time. |
 
-At most one row per reservation with status `pending_for_approval`.
+At most one row per reservation with status `pending_for_approval`. While that status holds, `pendingReservationId` equals `reservationId` and the unique constraint on `pendingReservationId` blocks a second pending row. Specification 09 sets `pendingReservationId` null when the status leaves `pending_for_approval`.
 
 ### Outstanding balances (moved on approval in specification 09)
 
@@ -79,15 +79,19 @@ Each open reservation tracks both outstanding amounts. At approval of the applic
 
 Input: path `reservationId`, body fields above, authenticated `userId`.
 
-1. Require a valid Bearer token.
-2. Validate structural input. Failures are not stored under the repayment id.
-3. If the repayment id already has a snapshot: return it when the body matches; refuse with `REPAYMENT_CONFLICT` when it differs.
+Any caller with a valid Bearer token may submit a release for any reservation id. Checks run in this order. Auth and structural failures do not insert a repayment snapshot. Business refusals do, except unknown reservation.
+
+1. Require a valid Bearer token. Missing or bad token is `USER_IS_NOT_AUTHORIZED` and is not stored under the repayment id.
+2. Structural failure, not stored: missing fields; any body property other than `repaymentId`, `intent`, and `amount`; forbidden rate or `userId`; a `repaymentId` that breaks the 1..128 character rules; a `reservationId` that is not a UUID (`DTO_VALIDATION_ERROR`); a non-integer `minor`; a `minor` outside `1 .. 9_007_199_254_740_991`; or a currency that is not an uppercase closed-set code (`CURRENCY_UNSUPPORTED`). Other structural failures are `DTO_VALIDATION_ERROR`.
+3. If the repayment id already has a snapshot: when `reservationId`, `intent`, `amount.minor`, and `amount.currency` match, replay that snapshot and its original HTTP status (`200` on success, the refusal status otherwise). The body is the stored snapshot. When they differ, refuse with `REPAYMENT_CONFLICT`. The stored snapshot stays as it was. A unique-key conflict on insert re-reads the snapshot (specification 10). It is not a 500.
 4. Load the reservation. Unknown is `RESERVATION_NOT_FOUND` and stores no attempt.
-5. If the reservation status is `closed`, refuse with `HOLD_ALREADY_CLOSED`.
-6. If a release with status `pending_for_approval` already exists for this reservation, refuse with `RELEASE_PENDING`.
-7. If `amount` is greater than outstanding invoice, refuse with `RELEASE_EXCEEDS_OUTSTANDING` (not clamped).
-8. If `intent` is `cancellation` and `amount` is less than outstanding invoice, refuse with `PARTIAL_CANCELLATION`.
-9. On success, in one transaction: insert pending release with status `pending_for_approval` and `userId` from the token; insert outbox letter of kind `release`; store the repayment success snapshot. Do not change outstanding balances or the program position.
+5. If `amount.currency` is a closed-set currency that differs from the reservation invoice currency, refuse with `CURRENCY_MISMATCH` and store the refusal.
+6. If the reservation status is `closed`, refuse with `HOLD_ALREADY_CLOSED` and store the refusal.
+7. If a release with status `pending_for_approval` already exists for this reservation, refuse with `RELEASE_PENDING` and store the refusal. If the `pendingReservationId` unique key loses a race on insert, store and return `RELEASE_PENDING` (specification 10). It is not a 500. A later replay of that repayment id still returns `RELEASE_PENDING` after the other release has left pending. The client uses a new repayment id.
+8. If `amount` is greater than outstanding invoice, refuse with `RELEASE_EXCEEDS_OUTSTANDING` (not clamped) and store the refusal.
+9. An integer zero or negative amount, including a zero cancellation, is `AMOUNT_NOT_POSITIVE` and is stored. This check runs before the cancellation check.
+10. If `intent` is `cancellation` and `amount` is less than outstanding invoice, refuse with `PARTIAL_CANCELLATION` and store the refusal.
+11. On success, in one transaction: insert pending release with status `pending_for_approval`, `userId` from the token, and `pendingReservationId` equal to `reservationId`; insert `"OutboxLetter"` of kind `release`; store the repayment success snapshot. Do not change outstanding balances or the program position. A refusal writes no letter.
 
 ## Rules
 
@@ -95,7 +99,7 @@ Input: path `reservationId`, body fields above, authenticated `userId`.
 - **R-2 (FR-20).** Amount above outstanding is refused. A pending release blocks other releases of that reservation.
 - **R-3 (FR-21).** Cancellation must be the full outstanding invoice amount.
 - **R-4 (FR-17, FR-19).** Conversion and the completing-release residue rule belong to specification 09 on approval. This document only stores the requested invoice amount.
-- **R-5 (FR-55, FR-56, FR-57).** Repayment id is the duplicate key. A new repayment after the hold is zero is refused.
+- **R-5 (FR-55, FR-56, FR-57).** Repayment id is a global duplicate key. Stored refusals replay as stored. A new repayment after the hold is zero is refused. Unknown reservation stores nothing.
 - **R-6 (FR-46, FR-47, NFR-30).** The letter is written in the same transaction and carries the token user id.
 
 ## Contracts
@@ -136,13 +140,16 @@ Response `200`:
 | Code | HTTP | When | Position |
 | --- | --- | --- | --- |
 | `USER_IS_NOT_AUTHORIZED` | 401 | Missing or bad token. | Unchanged |
-| `DTO_VALIDATION_ERROR` | 400 | Structural validation, including forbidden rate or userId. | Unchanged |
+| `DTO_VALIDATION_ERROR` | 400 | Structural validation, including a non-integer amount, forbidden rate or userId. Not stored. | Unchanged |
+| `CURRENCY_UNSUPPORTED` | 422 | Currency outside the closed set. Not stored. | Unchanged |
 | `RESERVATION_NOT_FOUND` | 404 | Unknown reservation. | Unchanged |
 | `HOLD_ALREADY_CLOSED` | 409 | Reservation already closed. | Unchanged |
 | `RELEASE_PENDING` | 409 | Another release is still pending for this reservation. | Unchanged |
 | `RELEASE_EXCEEDS_OUTSTANDING` | 422 | Amount above outstanding invoice. | Unchanged |
 | `PARTIAL_CANCELLATION` | 422 | Cancellation below outstanding. | Unchanged |
-| `REPAYMENT_CONFLICT` | 409 | Same repayment id, different body. | Unchanged |
+| `CURRENCY_MISMATCH` | 422 | Release currency differs from the reservation invoice currency. | Unchanged |
+| `AMOUNT_NOT_POSITIVE` | 422 | Integer zero or negative amount. | Unchanged |
+| `REPAYMENT_CONFLICT` | 409 | Same repayment id, different reservation, intent, amount, or currency. | Unchanged |
 
 ## Acceptance criteria
 
@@ -160,10 +167,15 @@ None.
 
 | Decision | Choice | Date |
 | --- | --- | --- |
-| Pending release blocks others | One pending release per reservation. | 2026-11-25 |
+| Pending release blocks others | One pending release per reservation, via `pendingReservationId`. | 2026-11-25 |
 | Capacity on approval only | Specification 09 moves balances. | 2026-11-25 |
+| HTTP status | `200`. The reservation already exists. | 2026-11-25 |
+| Repayment id scope | Global. A stored `RELEASE_PENDING` stays stored for that id. | 2026-11-25 |
+| Submit check order and storage | Auth and structural failures are not stored. Matching snapshot replays original status and body. `REPAYMENT_CONFLICT` leaves the snapshot. Zero cancellation is `AMOUNT_NOT_POSITIVE` before `PARTIAL_CANCELLATION`. Pending unique-key loser is `RELEASE_PENDING`. | 2026-11-26 |
+| Who may release | Any caller with a valid token may submit for any reservation id. | 2026-11-26 |
 
 ## Agent's calls (to check)
 
-- **AC-1.** `intent` is `repayment` or `cancellation` on one request shape.
-- **AC-4.** Repayment id length and character rules match specification 02’s program id.
+- **AC-1.** `intent` is `repayment` or `cancellation` on one request shape. Success is HTTP 200.
+- **AC-4.** Repayment id length and character rules match specification 02’s program id, and the id is unique across reservations.
+- **AC-5.** `CURRENCY_MISMATCH` is stored. `RESERVATION_NOT_FOUND` is not.

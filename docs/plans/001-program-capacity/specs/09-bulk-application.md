@@ -1,11 +1,11 @@
 <!-- cspell:ignore VARCHAR SMALLINT -->
-**Status:** ⏸ hold · **Version:** unscheduled · **Date:** 2026-11-25 · **Modules:** `src/features/bulk-application`, `src/features/reservations`, `src/features/programs`, `src/features/treasury-inbox`, `src/error-handler`, `database-manager` (proposed columns only; the owner lands the migration)
+**Status:** ⏸ hold · **Version:** unscheduled · **Date:** 2026-11-26 · **Modules:** `src/features/invoice-decisions`, `src/features/reservations`, `src/features/programs`, `src/features/treasury-inbox`, `src/error-handler`, `database-manager` (landed columns; no new migration)
 
 # Specification: Invoice decision application
 
 ## Intent
 
-Define when a stored invoice decision becomes an application or release outcome, how conversion uses the current `FX_RATES` value, and when reserved and available move. The lock that keeps applies one at a time is specification 10; this document states the outcome and the rows the apply transaction writes. File name retained for links; subject is no longer bulk watermark replay. It is not permission to build.
+Define when a stored invoice decision becomes an application or release outcome, how conversion uses the current `FX_RATES` value, and when reserved and available move. The lock that keeps applies one at a time is specification 10; this document states the outcome and the rows the apply transaction writes. File name retained for links. The module directory is `src/features/invoice-decisions`, not a bulk-application module. Subject is no longer bulk watermark replay. It is not permission to build.
 
 ## Requirements covered
 
@@ -58,7 +58,7 @@ Define when a stored invoice decision becomes an application or release outcome,
 ### Match targets
 
 - Application decision: the application for `programId` + `invoiceId` with status `pending_for_approval`.
-- Release decision: the release for `reservation` of that invoice with `repaymentId` and status `pending_for_approval`.
+- Release decision: a release with status `pending_for_approval` and that `repaymentId` whose reservation has the message’s `programId` and `invoiceId`. Any other hit is not a match.
 
 ### Dispositions
 
@@ -66,43 +66,51 @@ Define when a stored invoice decision becomes an application or release outcome,
 | --- | --- | --- |
 | `applied` | Approved application with sufficient available, or approved release that frees capacity | Reserved and available updated |
 | `rejected_insufficient` | Approved application whose converted amount exceeds available | Application `rejected`, unchanged |
-| `rejected` | `decision` is `rejected`, or approved path failed FX lookup | Status rejected / pending cleared, unchanged |
+| `rejected` | `decision` is `rejected`, approved path failed FX lookup or convert, or approved release failed FX / zero / overflow | Status rejected / pending cleared, unchanged |
 | `skipped` | Unknown program, unknown pending work, or not pending | Unchanged |
 
+A zero conversion and an `FX_RATE_*` failure use disposition `rejected`. Treasury `decision: rejected` uses that same disposition. The stored inbox payload still carries `rejected`. No new column and no new disposition value.
+
 ## Operations
+
+### Before the program lock
+
+1. If no `Program` row exists for the message `programId`: set inbox disposition `skipped`, set `appliedAt`, commit. Position unchanged. Do not insert a program. Do not take the program lock. Specification 07 R-2 points here.
+2. If a `Program` row exists: take `FOR NO KEY UPDATE` on that row (specification 10), then match and apply below.
 
 ### Apply application decision
 
 Under the program lock (specification 10):
 
-1. If no pending application matches: set inbox disposition `skipped`, set `appliedAt`, commit. Position unchanged.
-2. If `decision` is `rejected`: set application `rejected`, inbox `rejected`, `appliedAt`. Position unchanged.
-3. If currencies differ: Lookup rate from `FX_RATES`. On failure: set application `rejected`, inbox `rejected`, `appliedAt`. Position unchanged.
-4. Convert the full invoice amount. If the result is zero: set application `rejected`, inbox `rejected`, `appliedAt`. Position unchanged.
-5. If program amount is greater than available: set application `rejected`, inbox `rejected_insufficient`, `appliedAt`. Position unchanged.
+1. If no pending application matches: set inbox disposition `skipped`, set `appliedAt`, commit. Position unchanged. Leave `InvoiceOccupancy` as it is.
+2. If `decision` is `rejected`: set application `rejected`, delete `InvoiceOccupancy` for that invoice, inbox `rejected`, `appliedAt`. Position unchanged.
+3. If currencies differ: Lookup rate from `FX_RATES`. On failure (`FX_RATE_MISSING`, `FX_RATE_NOT_POSITIVE`, or `FX_RATE_UNSUPPORTED`): set application `rejected`, delete `InvoiceOccupancy`, inbox `rejected`, `appliedAt`. Position unchanged. These codes are not HTTP statuses (specification 01).
+4. Same currency: do not read `FX_RATES`. The program amount is the invoice amount. Different currencies: Convert the full invoice amount. If the result is zero: set application `rejected`, delete `InvoiceOccupancy`, inbox `rejected`, `appliedAt`. Position unchanged.
+5. If program amount is greater than available: set application `rejected`, delete `InvoiceOccupancy`, inbox `rejected_insufficient`, `appliedAt`. Position unchanged.
 6. Otherwise in the same transaction:
-   - Insert open reservation with invoice amount, program amount, rate (or null), outstanding equal to those amounts.
+   - Insert open reservation with invoice amount, program amount, rate (or null), outstanding equal to those amounts, `causeId` equal to the decision `messageId`, and `occurredAt` equal to the commit time.
    - Set application `approved` and `reservationId`.
-   - Increase `reserved_minor` by the program amount; Derive available; store it.
-   - Write NFR-24 audit fields on the reservation or change row.
+   - Set `InvoiceOccupancy.reservationId` to that reservation.
+   - Increase `reservedMinor` by the program amount; Derive available; store `availableMinor`.
    - Set inbox disposition `applied` and `appliedAt`.
 
 ### Apply release decision
 
 Under the program lock:
 
-1. If no pending release matches: disposition `skipped`, `appliedAt`. Position unchanged.
-2. If `decision` is `rejected`: set release `rejected` (pending cleared), inbox `rejected`, `appliedAt`. Position unchanged. Another release may now be submitted.
-3. Load the open reservation. If closed: `skipped`.
-4. If the release amount equals outstanding invoice (completing release): program amount freed is Final release (outstanding program). Do not convert.
-5. Otherwise Lookup rate and Convert the repaid invoice amount. If conversion fails or the converted program amount exceeds outstanding program: set release `rejected`, inbox `rejected`, `appliedAt`. Position unchanged. Pending cleared so the client may retry.
-6. Otherwise in the same transaction:
+1. If no pending release matches (repayment id with reservation for this `programId` and `invoiceId`): disposition `skipped`, `appliedAt`. Position unchanged. Leave any other pending release in place.
+2. If `decision` is `rejected`: set release `rejected`, set `pendingReservationId` null, set `decidedAt`, inbox `rejected`, `appliedAt`. Position unchanged. Another release may now be submitted.
+3. Load the reservation. If it is not `open`: set release `rejected`, `pendingReservationId` null, `decidedAt`, inbox `skipped`, `appliedAt`. Position unchanged.
+4. Apply does not read `intent`. Completing versus partial is the outstanding-invoice comparison only. If the release amount equals outstanding invoice (completing release): the program amount freed is Final release (outstanding program). Do not convert. The release `rate` stays null. Continue at step 6.
+5. Otherwise resolve the program amount without reusing the reservation’s stored rate. Same currency: the program amount is the invoice amount and `FX_RATES` is not read. Different currencies: Lookup rate and Convert. If lookup or convert fails, or the program amount is zero, or the program amount is greater than outstanding program: set release `rejected`, `pendingReservationId` null, `decidedAt`, inbox `rejected`, `appliedAt`. Position unchanged. Pending is cleared so a new repayment id may be submitted. A replay of this repayment id still returns the stored submit, not this later rejection.
+6. When step 4 or step 5 produced a program amount, commit this write set in one transaction:
    - Decrease outstanding invoice and outstanding program by the freed amounts.
-   - If both reach 0, set reservation `closed`.
-   - Set release `approved`.
-   - Decrease `reserved_minor` by the program amount freed; Derive available; store it.
-   - Write audit fields.
+   - If both reach 0, set reservation `closed` and delete `InvoiceOccupancy` for that invoice.
+   - Set release `approved`, `pendingReservationId` null, `freedProgramMinor` to the program amount freed, `rate` to the rate string or null when no rate was used, `causeId` to the decision `messageId`, and `decidedAt` to the commit time.
+   - Decrease `reservedMinor` by the program amount freed; Derive available; store `availableMinor`.
    - Set inbox `applied` and `appliedAt`.
+
+The reservation’s approval `rate` and `causeId` are not rewritten. A partial release that rounds to zero program minor units, or whose converted amount exceeds outstanding program, is the rejection in step 5 (Agent’s call AC-3 in [00-design.md](../00-design.md)).
 
 ## Rules
 
@@ -110,11 +118,13 @@ Under the program lock:
 - **R-2 (FR-7, FR-38).** Application approval is the full amount only.
 - **R-3 (FR-9, FR-13, FR-17).** Rates come from `FX_RATES` at apply time. Reservation stored rate is not reused for a later release.
 - **R-4 (FR-11).** Insufficient available rejects the application without moving capacity.
-- **R-5 (FR-19, FR-40).** Completing approved release uses Final release. Rejected release clears pending and leaves capacity unchanged.
-- **R-6 (FR-35, FR-37).** Unknown or not-pending work is `skipped` and changes nothing. Redelivery is handled by specification 06 before apply.
-- **R-7 (FR-58, FR-59, FR-60).** Program lock serializes applies. One approval wins the available check.
+- **R-5 (FR-19, FR-40).** Completing approved release uses Final release. Rejected release clears pending and leaves capacity unchanged. Completing versus partial does not read `intent`.
+- **R-6 (FR-35, FR-37).** Unknown program, unknown pending work, or not-pending work is `skipped` and changes nothing. Unknown program skips without a program lock. Redelivery is handled by specification 06 before apply.
+- **R-7 (FR-58, FR-59, FR-60).** Program lock serializes applies when the program row exists. One approval wins the available check.
 - **R-8 (invariant 2, invariant 4).** Position and hold move by the same program amount. Recorded rates are not rewritten.
 - **R-9.** Approval never inserts an outbox letter.
+- **R-10.** A release matches only when `repaymentId`, reservation `programId`, and reservation `invoiceId` agree with the message. A non-match is `skipped` and leaves any other pending release in place.
+- **R-11.** Zero conversion and `FX_RATE_*` failures use inbox disposition `rejected`, the same as treasury `decision: rejected`.
 
 ### Worked examples
 
@@ -147,7 +157,7 @@ No HTTP contract. Inbox disposition values are operator-visible on the inbox row
 - **AC-1.** Insufficient available rejects the application and does not change reserved.
 - **AC-2.** Completing release uses Final release and closes both outstanding columns at zero.
 - **AC-3.** Rejected release clears pending so a new release submit is allowed.
-- **AC-4.** Missing `FX_RATES` pair rejects the application and leaves the position unchanged.
+- **AC-4.** Missing `FX_RATES` pair rejects the application, deletes `InvoiceOccupancy`, and leaves the position unchanged. Same-currency apply does not read `FX_RATES`.
 - **AC-5.** Apply and letter insert are never in the same transaction path as approval.
 - **AC-6.** Two concurrent approved applications that together exceed available: one `applied`, one `rejected_insufficient`.
 
@@ -160,9 +170,15 @@ None.
 | Decision | Choice | Date |
 | --- | --- | --- |
 | Replace watermark replay | Per-invoice decision apply. | 2026-11-25 |
-| Insufficient available | Reject application, no partial reserve. | 2026-11-25 |
+| Insufficient available | Reject application, delete occupancy, no partial reserve. | 2026-11-25 |
+| Partial release overflow or zero | Reject the release, clear `pendingReservationId`, leave the position unchanged. | 2026-11-25 |
+| Unknown program | Inbox `skipped`, `appliedAt` set, no program insert, no lock. | 2026-11-26 |
+| Release match | Pending release for `repaymentId` whose reservation has message `programId` and `invoiceId`. | 2026-11-26 |
+| Completing vs partial | Outstanding-invoice comparison only. `intent` is not read on apply. | 2026-11-26 |
+| Rejected disposition | FX failure, zero conversion, and treasury `rejected` all use inbox `rejected`. | 2026-11-26 |
 
 ## Agent's calls (to check)
 
 - **AC-1.** Insufficient available uses disposition `rejected_insufficient` and application status `rejected`.
 - **AC-2.** Completing release always uses Final release, even when the current env rate differs.
+- **AC-3.** A partial release that converts to zero or to more than outstanding program is rejected and does not move capacity. `pendingReservationId` is cleared on every path that leaves `pending_for_approval`.

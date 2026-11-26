@@ -1,11 +1,11 @@
 <!-- cspell:ignore VARCHAR SMALLINT -->
-**Status:** ⏸ hold · **Version:** unscheduled · **Date:** 2026-11-25 · **Modules:** `src/api/programs`, `src/features/programs`, `src/error-handler`, `database-manager` (proposed model and seed only; the owner lands the migration)
+**Status:** ⏸ hold · **Version:** unscheduled · **Date:** 2026-11-26 · **Modules:** `src/api/programs`, `src/features/programs`, `src/error-handler`, `database-manager` (landed `Program` model and `local-fixture` seed; no new migration)
 
 # Specification: Program position and availability
 
 ## Intent
 
-Define the program record that later application-approval and release-approval specifications mutate, and the authenticated availability read of the committed PostgreSQL position. The limit is fixed. Pending applications and releases do not appear in availability. This document adds no write path for clients except that read. It is not permission to build.
+Define the program record that later application-approval and release-approval specifications mutate, and the authenticated availability read of the committed PostgreSQL position. The limit is fixed. Pending applications and releases do not appear in availability. The only client operation in this document is that read. It is not permission to build.
 
 ## Requirements covered
 
@@ -30,11 +30,11 @@ Define the program record that later application-approval and release-approval s
 - Creating, updating, or deleting a program through a client HTTP write.
 - Application submit, release submit, and invoice-decision application (specifications 03, 04, 08, 09).
 - How the operator starts PostgreSQL, Kafka, or the process (specification 11).
-- Outbox letters beyond the shared audit fields that 05 must copy for position changes (specification 05).
+- Outbox letters. Specification 05 writes the submit letter and does not copy program-currency amount or rate onto it. Approval audit columns are specification 09.
 - Invoice approval, advance rates, interest, a live FX provider, per-program permissions, and paying the supplier.
 - OIDC authentication (plan 003 remains on hold).
 - The removed Todo API and client-log intake.
-- Landing a migration file. An agent does not land migration files.
+- Landing a migration file. The `Program` table is already in baseline `20261125150000_init`. An agent does not edit migration files.
 
 ## Depends on
 
@@ -70,7 +70,7 @@ One shape that specifications 09 embed on the row they commit with the position 
 | `programCurrencyAmount` | Program-currency minor units for that change: amount added to reserved or amount removed from reserved. |
 | `invoiceAmount` | Invoice-currency minor units of the movement. |
 | `invoiceCurrency` | Invoice currency. |
-| `rate` | Rate string from specification 01 Lookup rate at approval, or empty when currencies matched. |
+| `rate` | Rate string from specification 01 Lookup rate at approval, or null when currencies matched. |
 | `occurredAt` | Timestamp of the committing transaction. |
 
 ### Local fixture
@@ -160,17 +160,19 @@ Success `200`:
 | `USER_IS_NOT_AUTHORIZED` | 401 | Missing or bad Bearer token. | Unchanged |
 | `PROGRAM_NOT_FOUND` | 404 | No program row for the path id. | Unchanged |
 
-### Proposed columns (owner lands the migration)
+### Landed columns
+
+Prisma model `Program`, table `"Program"`. Names are the field names below. There is no snake_case mapping.
 
 | Column | Type | Notes |
 | --- | --- | --- |
 | `id` | `VARCHAR(128)` PK | External program id. |
 | `currency` | `CHAR(3)` | Immutable after insert. |
-| `limit_minor` | `BIGINT` | Fixed after insert. |
-| `reserved_minor` | `BIGINT` | Sum of open holds. |
-| `available_minor` | `BIGINT` | Derived and stored. |
-| `created_at` | `TIMESTAMPTZ` | Insert time. |
-| `updated_at` | `TIMESTAMPTZ` | Last position write. |
+| `limitMinor` | `BIGINT` | Fixed after insert. |
+| `reservedMinor` | `BIGINT` | Sum of open holds. |
+| `availableMinor` | `BIGINT` | Derived and stored. |
+| `createdAt` | `TIMESTAMPTZ` | Insert time. |
+| `updatedAt` | `TIMESTAMPTZ` | Last position write. |
 
 ## Acceptance criteria
 
@@ -178,7 +180,7 @@ Success `200`:
 - **AC-2.** Availability response has no `appliedRevision` field.
 - **AC-3.** Pending applications do not change the availability body.
 - **AC-4.** After an approved decision commits, the next availability read includes the new reserved and available.
-- **AC-5.** There is no HTTP route that updates `limit_minor`.
+- **AC-5.** There is no HTTP route that updates `limitMinor`.
 
 ## Open questions
 
@@ -190,6 +192,7 @@ None.
 | --- | --- | --- |
 | Fixed limit | Set at fixture/seed insert. Never updated. | 2026-11-25 |
 | No appliedRevision | Client availability has no treasury revision field. | 2026-11-25 |
+| Audit rate when same currency | Null, not an empty string. Matches the landed nullable column. | 2026-11-26 |
 
 ## Agent's calls (to check)
 

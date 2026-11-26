@@ -183,7 +183,7 @@ npm run test:watch         # Unit tests in watch mode
 npm run test:debug         # Unit tests in band with the Node inspector
 npm run test:e2e           # E2E tests (Testcontainers)
 npm run test:e2e:cov       # E2E with coverage
-npm run test:e2e:flow      # Capacity local-sequence e2e (PostgreSQL, Redis, Kafka)
+# npm run test:e2e:flow    # Specified, not in package.json yet. See the capacity e2e plan.
 
 # Tokens
 npm run token:issue -- <userId>   # Sign a JWT for a user id
@@ -213,7 +213,7 @@ Located in `test/`. Use `@testcontainers/postgresql` and `@testcontainers/redis`
 npm run test:e2e
 ```
 
-`npm run test:e2e:flow` is a separate Jest run (`test/setup/jest-flow-e2e.json`). It starts PostgreSQL, Redis, and a Kafka container, then runs only `test/capacity-flow.e2e-spec.ts`. The suite walks the pending-approval local sequence (submit, applications list, invoice decision, blocked second release, letters with token `userId`). It is not part of `npm run test:e2e`. Coverage contract: [docs/plans/001-program-capacity/01-local-sequence-e2e/01-harness-and-coverage.md](./plans/001-program-capacity/01-local-sequence-e2e/01-harness-and-coverage.md).
+`npm run test:e2e:flow` is specified as a separate Jest run (`test/setup/jest-flow-e2e.json`) and is not part of `npm run test:e2e`. The script, the Kafka harness, and `test/capacity-flow.e2e-spec.ts` are not in the tree yet. When they are added, the run starts PostgreSQL, Redis, and a Kafka container and walks the pending-approval local sequence. Coverage contract: [docs/plans/001-program-capacity/01-local-sequence-e2e/01-harness-and-coverage.md](./plans/001-program-capacity/01-local-sequence-e2e/01-harness-and-coverage.md).
 
 ### Coverage
 

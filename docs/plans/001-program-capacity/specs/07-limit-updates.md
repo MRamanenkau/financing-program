@@ -1,5 +1,5 @@
 <!-- cspell:ignore VARCHAR SMALLINT -->
-**Status:** ⏸ hold · **Version:** unscheduled · **Date:** 2026-11-25 · **Modules:** `src/features/programs`, `database-manager` (proposed model only; the owner lands the migration)
+**Status:** ⏸ hold · **Version:** unscheduled · **Date:** 2026-11-26 · **Modules:** `src/features/programs`, `database-manager` (proposed model only; the owner lands the migration)
 
 # Specification: Fixed program limit
 
@@ -30,14 +30,14 @@ Define that the program limit is fixed after the program exists, that treasury d
 ## Depends on
 
 - The closed Decisions table in [docs/requirements.md](../../../requirements.md).
-- [02-program-position.md](./02-program-position.md) for the `Program` row, fixed `limit_minor`, immutable currency, and the `local-fixture` seed values.
+- [02-program-position.md](./02-program-position.md) for the `Program` row, fixed `limitMinor`, immutable currency, and the `local-fixture` seed values.
 - [06-inbound-inbox.md](./06-inbound-inbox.md) for the inbound envelope that contains only `invoice_decision`.
 
 ## Model
 
 ### No limit-update message
 
-There is no Kafka type `limit_update`. A payload with that type is malformed for specification 06 and becomes a poison row. The program’s `limit_minor` has no update path after insert.
+There is no Kafka type `limit_update`. A payload with that type is malformed for specification 06 and becomes a poison row. The program’s `limitMinor` has no update path after insert.
 
 ### Program creation
 
@@ -57,8 +57,8 @@ None. This specification forbids operations rather than defining them.
 
 ## Rules
 
-- **R-1 (FR-3, FR-32).** After the program row exists, `limit_minor` is never updated.
-- **R-2 (FR-4).** Treasury does not create a program. An invoice decision for an unknown program is skipped by specification 09 and does not insert a program row.
+- **R-1 (FR-3, FR-32).** After the program row exists, `limitMinor` is never updated.
+- **R-2 (FR-4).** Treasury does not create a program. An invoice decision for an unknown program is skipped by specification 09 before the program lock: inbox `skipped`, `appliedAt` set, no program insert, no lock.
 - **R-3 (FR-5, FR-42).** Currency is immutable after insert. Inbound messages do not change it.
 - **R-4 (FR-51).** No outbound letter kind for limit changes.
 - **R-5.** Availability always reports the seeded or fixture limit.
@@ -83,6 +83,7 @@ None.
 | --- | --- | --- |
 | Limit updates removed | Fixed limit only. | 2026-11-25 |
 | Program create path | Fixture/seed only in this assessment. | 2026-11-25 |
+| Unknown program on apply | Spec 09 skips without lock or insert. | 2026-11-26 |
 
 ## Agent's calls (to check)
 

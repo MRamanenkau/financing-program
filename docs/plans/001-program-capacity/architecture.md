@@ -16,16 +16,17 @@ flowchart TB
     read["Availability or applications<br/>no capacity write"]
     command["Submit application or release<br/>pending row"]
     pending["Pending row and letter<br/>one transaction"]
-    response["Response { data }<br/>pending_for_approval"]
+    readResponse["Read response { data }"]
+    submitResponse["Submit response { data }<br/>pending_for_approval"]
     sender["Outbox sender<br/>poll 1s, outside HTTP"]
     letters["capacity.letters<br/>key = program id"]
 
     client --> shell
     shell --> read
     shell --> command
-    read --> response
+    read --> readResponse
     command --> pending
-    pending --> response
+    pending --> submitResponse
     pending --> sender
     sender --> letters
   end
@@ -46,7 +47,7 @@ flowchart TB
   end
 ```
 
-HTTP answers after the database commit of the pending row. Inbound offsets are acknowledged after the store commits. Apply is a later or same-path transaction that moves capacity only for `approved` decisions that pass the available check. Apply and another capacity-changing approval on the same program do not interleave.
+A submit response is sent after the database commit of the pending row. A read returns the committed rows and does not wait on that commit. Inbound offsets are acknowledged after the store commits. The consumer applies that stored message before it reads the next record on the partition. A restart applies inbox rows whose `appliedAt` is still null and `poison` is false, in store order per program, before it treats newer records. Apply moves capacity only for `approved` decisions that pass the available check. Apply and another capacity-changing approval on the same program do not interleave.
 
 | Direction | Contract | What moves |
 | --- | --- | --- |
@@ -101,7 +102,7 @@ There is no excess field, no `appliedRevision`, and no client route that creates
 
 ## Applications list
 
-`GET /api/v1/applications`. Returns only applications whose `userId` equals the token `sub`.
+`GET /api/v1/applications`. Returns only applications whose `userId` equals the token `sub`, ordered by `occurredAt` descending then application id descending. Each item includes `reservationId`, which is null while pending or rejected and kept after the reservation closes.
 
 ```json
 {
@@ -112,7 +113,8 @@ There is no excess field, no `appliedRevision`, and no client route that creates
         "programId": "local-fixture",
         "invoiceId": "inv-1001",
         "amount": { "minor": 20000000, "currency": "EUR" },
-        "status": "pending_for_approval"
+        "status": "pending_for_approval",
+        "reservationId": null
       }
     ]
   }
@@ -151,7 +153,7 @@ Request:
 
 No quote and no user id on the body. The amount is the full invoice amount. A second pending or open hold for the invoice is `INVOICE_ALREADY_RESERVED`. Capacity is not checked on submit.
 
-One success commit writes the application with status `pending_for_approval`, the `userId` from the token, one unsent `outbox_letter` of kind `application`, and the idempotency success snapshot. A business refusal writes only the idempotency refusal. Auth and structural failures are not stored under the key. A replay returns the original snapshot.
+One success commit writes the application with status `pending_for_approval`, the `userId` from the token, one unsent `"OutboxLetter"` of kind `application`, and the idempotency success snapshot. A business refusal writes only the idempotency refusal. Auth and structural failures are not stored under the key. A replay returns the original snapshot.
 
 Response `201`. No program amount and no available balance.
 
@@ -255,7 +257,7 @@ Record on `treasury.inbound`, group `financing-program.treasury-inbound`:
 
 `subject` is `application` or `release`. `decision` is `approved` or `rejected`. For a release, the message also names `repaymentId`.
 
-There is no HTTP response. A known `messageId` inserts nothing.
+There is no HTTP response. A known `messageId` inserts nothing. A payload that is not JSON is stored as `{ "raw": "<utf8>" }` under a synthetic message id when the body has none. A Kafka key and a body `programId` that both exist and differ are poison and are not applied. A missing Kafka key stays applicable when the body `programId` is usable. Poison rows keep `disposition` and `appliedAt` null and are excluded from the restart sweep.
 
 | Disposition | When | Position |
 | --- | --- | --- |
@@ -289,11 +291,11 @@ Kafka value. The letter id is treasury’s duplicate key. Send-state columns sta
 
 ```json
 {
-  "id": "550e8400-e29b-41d4-a716-446655440000",
+  "id": "6ba7b810-9dad-11d1-80b4-00c04fd430c8",
   "kind": "application",
   "programId": "local-fixture",
   "invoiceId": "inv-100",
-  "applicationId": "7c9e6679-7425-40de-944b-e07fc1f90ae7",
+  "applicationId": "550e8400-e29b-41d4-a716-446655440000",
   "causeId": "idem-reserve-1",
   "userId": "user-1",
   "invoiceAmount": { "minor": 20000000, "currency": "EUR" },
@@ -301,4 +303,4 @@ Kafka value. The letter id is treasury’s duplicate key. Send-state columns sta
 }
 ```
 
-The sender is an in-process poll every 1000 ms. `publishedAt` is set only after the broker accepts the record. A crash or a broker failure leaves the letter unsent and the pending row committed. The same letter id may be produced again. Operators read unsent rows from `outbox_letter`. There is no admin HTTP route.
+The sender is an in-process poll every 1000 ms. `publishedAt` is set only after the broker accepts the record. A crash or a broker failure leaves the letter unsent and the pending row committed. The same letter id may be produced again. Operators read unsent rows from `"OutboxLetter"`. There is no admin HTTP route. A release letter carries `releaseId` and `reservationId` and omits `applicationId`.

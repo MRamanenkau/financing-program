@@ -1,11 +1,11 @@
 <!-- cspell:ignore VARCHAR SMALLINT -->
-**Status:** ⏸ hold · **Version:** unscheduled · **Date:** 2026-11-25 · **Modules:** `src/features/bulk-intake`, `src/error-handler`, `database-manager` (proposed model only; the owner lands the migration)
+**Status:** ⏸ hold · **Version:** unscheduled · **Date:** 2026-11-25 · **Modules:** `src/features/invoice-decisions`, `src/error-handler`, `database-manager` (landed inbox model; no new migration)
 
 # Specification: Invoice decision intake
 
 ## Intent
 
-Define how the service stores one treasury invoice decision without changing the program position until apply runs. Applying the decision is specification 09. Consume, order, offset acknowledgement, and the poison path are specification 06. File name retained for links; subject is no longer bulk parts. This document adds no HTTP route. It is not permission to build.
+Define how the service stores one treasury invoice decision without changing the program position until apply runs. Applying the decision is specification 09. Consume, order, offset acknowledgement, and the poison path are specification 06. File name retained for links. The module directory is `src/features/invoice-decisions`, not a bulk-intake module. Subject is no longer bulk parts. This document adds no HTTP route. It is not permission to build.
 
 ## Requirements covered
 
@@ -65,12 +65,14 @@ Storing never locks the program for capacity and never updates reserved or avail
 
 ### Store decision
 
-After specification 06 has validated the envelope shape:
+Specification 06 inserts the inbox row. This specification does not insert a second one.
 
-1. Persist the inbox row with `appliedAt` null.
-2. Do not open or close applications, reservations, or releases.
-3. Do not read or write program balance columns.
-4. Return control to apply (specification 09).
+After specification 06 has accepted the envelope:
+
+1. The stored row has `appliedAt` null and `poison` false.
+2. Storing does not open or close applications, reservations, or releases.
+3. Storing does not read or write program balance columns.
+4. Specification 09 applies the stored row. Extra JSON properties are ignored. A missing required field, a bad enum, or a release without `repaymentId` is poison in specification 06, not a later validation-pipe choice.
 
 ## Rules
 
@@ -112,7 +114,7 @@ Kafka value example (release):
 ## Acceptance criteria
 
 - **AC-1.** Store does not change limit, reserved, or available.
-- **AC-2.** Payload with bulk fields is not a valid decision; unknown extra fields may be ignored by validation pipe rules chosen later, but missing required fields are poison.
+- **AC-2.** A payload that is missing a required field, or whose `type` is not `invoice_decision`, is poison. Extra JSON properties are ignored. Bulk field names are not a second message type.
 - **AC-3.** Duplicate `messageId` stores nothing.
 
 ## Open questions

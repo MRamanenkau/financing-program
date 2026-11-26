@@ -2,7 +2,7 @@
 
 ## Domain
 
-This repository is the financing capacity shell. The accepted domain is program capacity, invoice reservation and release, treasury Kafka (inbound bulk reconciliation, outbound letters via an outbox), currency conversion, and inbox deduplication. Those rules live in `docs/requirements.md` as accepted context. Do not implement them until a later plan in `docs/plans/` is approved. Do not reintroduce the removed Todo API or client-log intake.
+This repository is the financing capacity shell. The accepted domain is program capacity, invoice reservation and release, treasury Kafka (one inbound invoice decision per message, outbound letters via an outbox), currency conversion, and inbox deduplication. Those rules live in `docs/requirements.md` as accepted context. Do not implement them until a later plan in `docs/plans/` is approved.
 
 ---
 

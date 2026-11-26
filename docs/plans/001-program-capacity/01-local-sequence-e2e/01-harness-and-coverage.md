@@ -32,7 +32,7 @@ One Jest suite proves the local operator sequence from [specification 11](../spe
 - [02-program-position.md](../specs/02-program-position.md) for the availability body and the fixture at rest (no `appliedRevision`).
 - [03-reservation.md](../specs/03-reservation.md) for submit, applications list, and pending response.
 - [04-release.md](../specs/04-release.md) for release submit and `RELEASE_PENDING`.
-- [05-outbound-letters.md](../specs/05-outbound-letters.md) for `outbox_letter`, topic `capacity.letters`, key = program id, poll 1000 ms, and `userId` on the payload.
+- [05-outbound-letters.md](../specs/05-outbound-letters.md) for `"OutboxLetter"`, topic `capacity.letters`, key = program id, poll 1000 ms, and `userId` on the payload.
 - [06-inbound-inbox.md](../specs/06-inbound-inbox.md) for topic `treasury.inbound` and a record key equal to `programId`.
 - [09-bulk-application.md](../specs/09-bulk-application.md) for approved decision outcomes.
 - `test/setup/setup.global.ts`, `test/setup/teardown.global.ts`, `test/setup/bootstrap.app.ts`, `test/setup/jest-e2e.json`, `test/auth.e2e-spec.ts`, `test/utils/response.types.ts`.
@@ -85,12 +85,12 @@ Import the exported `app` from `test/setup/bootstrap.app.ts` and call `app.get(P
 
 | Table | Columns this suite reads |
 | --- | --- |
-| `"Program"` | `limit_minor`, `reserved_minor`, `available_minor` |
-| `outbox_letter` | `id`, `kind`, `program_id`, `cause_id`, `user_id`, `invoice_amount_minor`, `invoice_currency`, `published_at` |
+| `"Program"` | `"limitMinor"`, `"reservedMinor"`, `"availableMinor"` |
+| `"OutboxLetter"` | `"id"`, `"kind"`, `"programId"`, `"causeId"`, `"userId"`, `"invoiceAmountMinor"`, `"invoiceCurrency"`, `"publishedAt"` |
 
-Quote `"Program"`. Leave `outbox_letter` unquoted. The positive sequence's position assertions are the availability HTTP body. Compare minor amounts by numeric value. Treat `CHAR(3)` currency as USD after trimming.
+Quote the table and column names. Prisma did not map them to snake_case. The positive sequence's position assertions are the availability HTTP body. Compare minor amounts by numeric value. Treat `CHAR(3)` currency as USD after trimming.
 
-The current seed inserts `user1@example.com` and does not insert `local-fixture`. The suite still does not insert that row. Specification 02 owns it.
+`npm run db:seed` inserts `user1@example.com` and `local-fixture`. The suite does not insert that program row. Specification 02 owns the fixture values.
 
 Decode the login JWT `sub` (or call `GET /api/v1/me` if present) and keep it as `expectedUserId` for letter and application ownership checks.
 
@@ -188,7 +188,7 @@ Keep `applicationId`. Do not expect `available`, `programAmount`, or `rate` on t
 
 ### 4. Applications list
 
-`GET /api/v1/applications`. Expect 200. The items include the pending application for `local-invoice` with status `pending_for_approval` and `applicationId` from step 3.
+`GET /api/v1/applications`. Expect 200. The items include the pending application for `local-invoice` with status `pending_for_approval`, `applicationId` from step 3, and `reservationId` null.
 
 ### 5. Availability still unchanged
 
@@ -196,13 +196,13 @@ Keep `applicationId`. Do not expect `available`, `programAmount`, or `rate` on t
 
 ### 6. Outbound application letter
 
-`SELECT` the `outbox_letter` columns listed above for `program_id = 'local-fixture'`. Poll until at least one row of kind `application` exists (or until `capacity.letters` carries it). Bound at 15 seconds.
+`SELECT` the `"OutboxLetter"` columns listed above for `"programId" = 'local-fixture'`. Poll until at least one row of kind `application` exists (or until `capacity.letters` carries it). Bound at 15 seconds.
 
 | Check | Value |
 | --- | --- |
 | `kind` | `application` |
-| `cause_id` | `local-reserve-1` |
-| `user_id` | `expectedUserId` |
+| `causeId` | `local-reserve-1` |
+| `userId` | `expectedUserId` |
 | Invoice amount | 10000000 USD minor |
 
 ### 7. Approved application decision
@@ -226,7 +226,7 @@ This is specification 11 AC-10. The test producer is not code under `src/`.
 
 Poll `GET` availability until `reserved.minor` is 10000000 and `available.minor` is 990000000. Bound at 15 seconds. Fail with the last body.
 
-Then `GET /api/v1/applications` (or a DB read) and keep `reservationId` from the now-approved application.
+Then `GET /api/v1/applications`. The approved item for `local-invoice` includes `reservationId`. Keep that id. Do not read it from the database.
 
 ### 9. Pending release
 
@@ -285,16 +285,16 @@ Poll `GET` availability until `reserved.minor` is 0 and `available.minor` is 100
 
 ### 13. Outbox rows and published letters
 
-`SELECT` outbox rows for `program_id = 'local-fixture'`. Exactly two rows:
+`SELECT` outbox rows for `"programId" = 'local-fixture'`. Exactly two rows:
 
-| `kind` | `cause_id` | Invoice amount | `user_id` |
+| `kind` | `causeId` | Invoice amount | `userId` |
 | --- | --- | --- | --- |
 | `application` | `local-reserve-1` | 10000000 USD minor | `expectedUserId` |
 | `release` | `local-repay-1` | 10000000 USD minor | `expectedUserId` |
 
-No `program_currency_amount_minor` or `rate` is required on these submit letters.
+No `programAmountMinor` or `rate` column is required on these submit letters.
 
-With the broker up, poll until both rows have `published_at` set and a test consumer has received both letters. Bound this poll at 15 seconds. Fail with the last rows and the last set of records.
+With the broker up, poll until both rows have `publishedAt` set and a test consumer has received both letters. Bound this poll at 15 seconds. Fail with the last rows and the last set of records.
 
 The consumer uses group id `capacity-flow-e2e`, subscribes to `capacity.letters` from the earliest offset, and is created in the test (kafkajs only). For each of the two letter ids from the outbox it has seen:
 
@@ -306,11 +306,11 @@ The consumer uses group id `capacity-flow-e2e`, subscribes to `capacity.letters`
 | `userId` | `expectedUserId` |
 | `invoiceAmount.minor` | `10000000` |
 
-`programCurrencyAmount` and `rate` are absent from the Kafka value. `published_at`, `attempt_count`, `last_attempt_at`, and `last_error` are absent from the Kafka value.
+The application letter includes `applicationId` and omits `releaseId` and `reservationId`. The release letter includes `releaseId` and `reservationId` and omits `applicationId`. `programCurrencyAmount` and `rate` are absent from the Kafka value. `publishedAt` and any other send-state field are absent from the Kafka value.
 
 ## Done when
 
-The four new test files, the npm script, and the ignore pattern from AC-1 exist. `npm run test:e2e` is the same script as before. Run `npm run test:e2e:flow` once.
+This file is the coverage contract. Writing it does not add the suite. A later session is done when the four new test files, the npm script, and the ignore pattern from AC-1 exist. `npm run test:e2e` stays the same script. That session runs `npm run test:e2e:flow` once.
 
 If a route, table, seed row, consumer, or sender is missing, stop. Record the first missing piece and the assertion or error that showed it in this plan's conclusions. Do not stub the HTTP server, do not insert the application or the letters from the test, and do not change an expected status so a 404 passes.
 

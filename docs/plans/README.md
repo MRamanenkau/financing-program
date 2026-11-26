@@ -37,4 +37,4 @@ Rows are in priority order: the order they are implemented in. Do not revive the
 
 | #   | Global plan                                              | Status         | Version     | Modules                        |
 | --- | -------------------------------------------------------- | -------------- | ----------- | ------------------------------ |
-| —   | [001-program-capacity](./001-program-capacity/readme.md) | 🔨 in progress | unscheduled | test (capacity flow e2e), docs |
+| —   | [001-program-capacity](./001-program-capacity/readme.md) | ✅ approved    | unscheduled | test (capacity flow e2e), docs |

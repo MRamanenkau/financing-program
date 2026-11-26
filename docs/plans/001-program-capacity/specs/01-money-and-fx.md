@@ -1,5 +1,5 @@
 <!-- cspell:ignore VARCHAR SMALLINT -->
-**Status:** ⏸ hold · **Version:** unscheduled · **Date:** 2026-11-25 · **Modules:** `src/features/money`, `src/error-handler`, config (`FX_RATES`)
+**Status:** ⏸ hold · **Version:** unscheduled · **Date:** 2026-11-26 · **Modules:** `src/features/money`, `src/error-handler`, config (`FX_RATES`)
 
 # Specification: Money and FX
 
@@ -65,11 +65,15 @@ Environment variable `FX_RATES` is a comma-separated list of pairs:
 EUR/USD:1.08,JPY/USD:0.0067
 ```
 
-Each entry is `BASE/COUNTER:rate` where:
+Parse the value at approval time as follows:
 
-- `BASE` is the invoice currency.
-- `COUNTER` is the program currency.
-- `rate` is counter major units per 1 base major unit, parsed as the exact rational `coefficient / 10^scale` (never a binary floating-point value).
+1. Split on commas. Trim each entry. An empty entry after trim is ignored.
+2. For each remaining entry, trim around `/` and `:`. A usable entry is `BASE/COUNTER:RATE` where:
+   - `BASE` and `COUNTER` are codes from the closed uppercase set (Agent’s call AC-1).
+   - `BASE` differs from `COUNTER`.
+   - `RATE` is an optional leading `-` plus digits and at most one decimal point. A leading `+`, an exponent, or a second decimal point makes that entry unusable. An unusable entry is ignored for lookup of other pairs.
+3. Process start still succeeds when the variable is missing, empty, or has no usable entry after this parse.
+4. `RATE` is counter major units per 1 base major unit, parsed as the exact rational `coefficient / 10^scale` (never a binary floating-point value). The recorded rate string on an approved conversion is that trimmed `RATE` token (`1.0800` stays `1.0800`). Same-currency approval stores null and does not consult `FX_RATES`.
 
 Same-currency conversions do not consult `FX_RATES`. The rate is read at approval time. A later env change can make a release use a different rate than the application approval.
 
@@ -130,9 +134,14 @@ Input: two amounts.
 
 Input: invoice currency, program currency.
 
-- Same currency: return no rate. Do not read `FX_RATES`.
-- Different currencies: find the entry whose base is the invoice currency and whose counter is the program currency. If missing, refuse with `FX_RATE_MISSING`.
-- Refuse a zero, negative, or unsupported rate before converting.
+- Same currency: return no rate (null). Do not read `FX_RATES`.
+- Different currencies: parse `FX_RATES` as in Model. Find usable entries whose base is the invoice currency and whose counter is the program currency.
+  - No usable entry for that pair: refuse with `FX_RATE_MISSING`.
+  - Two or more usable entries for the same pair: refuse with `FX_RATE_UNSUPPORTED`.
+  - One usable entry whose `RATE` has a leading `-`: refuse with `FX_RATE_NOT_POSITIVE`.
+  - One usable entry whose rate is zero: refuse with `FX_RATE_NOT_POSITIVE`.
+  - One usable entry whose rate fails the unsupported criteria in R-8: refuse with `FX_RATE_UNSUPPORTED`.
+  - Otherwise return that rate. The recorded token is the trimmed `RATE` string from the entry.
 
 ### Convert
 
@@ -159,11 +168,12 @@ Input: the outstanding program-currency balance of the reservation.
 - **R-5 (FR-14).** When invoice currency equals program currency, no rate is required and the program-currency amount equals the invoice amount.
 - **R-6 (FR-17).** When currencies differ, Lookup rate reads `FX_RATES` at the moment of approval. The client never supplies a quote.
 - **R-7.** The rate is counter major units per one base major unit. Conversion multiplies the source amount by that rate and half-even rounds to the destination minor unit (Agent’s call AC-7).
-- **R-8 (FR-13).** A missing pair, a zero rate, a negative rate, or an unsupported rate is refused. Unsupported means scale above 10, a normalized coefficient outside signed 64-bit positive range, a rounded product outside the amount magnitude, or a pair whose base equals its counter (Agent’s call AC-8).
+- **R-8 (FR-13).** A missing pair, a zero rate, a negative rate, a duplicate usable pair, or an unsupported rate is refused. Unsupported means scale above 10, a normalized coefficient outside signed 64-bit positive range, a rounded product outside the amount magnitude, or a pair whose base equals its counter (Agent’s call AC-8). A leading `-` on an otherwise usable rate is `FX_RATE_NOT_POSITIVE`. Two usable entries for the same pair are `FX_RATE_UNSUPPORTED`.
 - **R-9 (NFR-2).** Rounding is half-even to the destination currency’s minor unit.
 - **R-10 (NFR-2, FR-19).** The release that completes the reserved invoice amount frees the exact remaining program-currency balance. It does not run a new conversion.
-- **R-11 (invariant 4).** Once a rate is recorded on an approved conversion, that recorded value is never replaced. A later release does not reuse it; it calls Lookup rate again.
+- **R-11 (invariant 4).** Once a rate is recorded on an approved conversion, that recorded value is never replaced. A later release does not reuse it; it calls Lookup rate again. The recorded value is the trimmed `RATE` token. Same-currency approval stores null.
 - **R-12.** Balance columns (limit, reserved, available) live in PostgreSQL as integer minor units plus currency. Redis is never their source.
+- **R-13.** Add and subtract keep the magnitude ceiling `9_007_199_254_740_991`. A program amount that is within available cannot pass that ceiling, because available is limit minus reserved and the limit already sits inside it. No new overflow code for conversion that stays within available.
 
 ### Worked examples
 
@@ -189,19 +199,20 @@ A JPY invoice uses exponent 0. Conversion half-even rounds to the program curren
 
 ### Error codes
 
+`FX_RATE_MISSING`, `FX_RATE_NOT_POSITIVE`, and `FX_RATE_UNSUPPORTED` are not HTTP responses. Conversion runs when an invoice decision is applied. The application or release becomes `rejected`, the inbox disposition is `rejected`, and the position stays unchanged. Specification 09 names that path.
+
 | Code | HTTP | When | Position |
 | --- | --- | --- | --- |
-| `FX_RATE_MISSING` | 422 | No `FX_RATES` entry for the pair at approval time. | Unchanged |
-| `FX_RATE_NOT_POSITIVE` | 422 | Zero or negative rate. | Unchanged |
-| `FX_RATE_UNSUPPORTED` | 422 | Scale above 10; coefficient outside range; product outside magnitude; base equals counter. | Unchanged |
-| `AMOUNT_NOT_POSITIVE` | 422 | Zero or negative movement amount. | Unchanged |
-| `CURRENCY_UNSUPPORTED` | 422 | Currency outside the closed set. | Unchanged |
+| `AMOUNT_NOT_POSITIVE` | 422 | Integer zero or negative movement amount on submit. Stored under the idempotency key or repayment id. | Unchanged |
+| `CURRENCY_UNSUPPORTED` | 422 | Currency outside the closed set on submit. | Unchanged |
+
+A movement amount that is not an integer token is `DTO_VALIDATION_ERROR` on the submit route and is not stored. That split is Agent’s call AC-5 in [00-design.md](../00-design.md).
 
 ### Configuration
 
 | Name | Shape | Notes |
 | --- | --- | --- |
-| `FX_RATES` | `BASE/COUNTER:rate` pairs, comma-separated | Read at approval time. Same-currency paths ignore it. |
+| `FX_RATES` | `BASE/COUNTER:rate` pairs, comma-separated | Read at approval time. Parse as in Model. Same-currency paths ignore it. A missing, empty, or unusable-only value does not stop process start (Agent’s call AC-8 in the design). |
 
 ## Acceptance criteria
 
@@ -222,7 +233,9 @@ None.
 | Decision | Choice | Date |
 | --- | --- | --- |
 | Rate source | Environment `FX_RATES`, read at approval time. No client quote. | 2026-11-25 |
-| Same currency | No rate consulted. Identity conversion. | 2026-11-25 |
+| Same currency | No rate consulted. Identity conversion. Stores null. | 2026-11-25 |
+| `FX_RATES` parse | Split on commas, trim entries and around `/` and `:`. Empty entries ignored. Unusable shape ignored for other pairs. Missing pair `FX_RATE_MISSING`. Leading `-` is `FX_RATE_NOT_POSITIVE`. Duplicate usable pair is `FX_RATE_UNSUPPORTED`. Recorded token is the trimmed `RATE` string. | 2026-11-26 |
+| Conversion overflow within available | No new overflow code. Available cannot exceed the limit magnitude. | 2026-11-26 |
 
 ## Agent's calls (to check)
 
@@ -230,3 +243,4 @@ None.
 - **AC-7.** Rate is counter major per one base major; multiply then half-even.
 - **AC-8.** Unsupported rate criteria as in R-8.
 - **AC-12.** Rate immutability is “no update path”, not a database trigger.
+- **AC-13.** The three `FX_RATE_*` codes are apply-time rejection reasons, not HTTP statuses. Missing `FX_RATES` does not stop process start.

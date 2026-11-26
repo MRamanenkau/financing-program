@@ -17,7 +17,7 @@ The layers and the request lifecycle are in [architecture/overview.md](architect
 
 It keeps a production-ready API shell ready for the financing capacity module, and it documents how that module must behave before any of it is built.
 
-- Capacity, reservations, releases, treasury Kafka (inbound bulk reconciliation and outbound letters), currency conversion, inbox and outbox are accepted context in [requirements.md](requirements.md). Implement them only under a later approved plan in `docs/plans/`.
+- Capacity, reservations, releases, treasury Kafka (one inbound invoice decision per message, outbound letters via an outbox), currency conversion, inbox and outbox are accepted context in [requirements.md](requirements.md). Implement them only under a later approved plan in `docs/plans/`.
 - Production-ready code that follows the existing architecture and conventions (`AGENTS.md`).
 - Low-quality code is caught before it reaches `main`: lint, type check, commit message, unused-code, architecture and unit test checks run in git hooks (the `pre-push` hook included). Before a release, also run the OpenAPI contract check, e2e tests on real PostgreSQL and Redis containers, and a production image build locally (`guide/ai-development.md`, `guide/code-quality.md`).
 - Unit tests keep at least 80% coverage; tests list negative cases first (`AGENTS.md`, [commands.md](commands.md#coverage)).

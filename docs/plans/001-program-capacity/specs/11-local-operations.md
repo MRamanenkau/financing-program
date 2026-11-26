@@ -39,7 +39,7 @@ Specify how a developer runs the capacity flows on the existing shell, and the o
 - [02-program-position.md](./02-program-position.md) for fixture program id `local-fixture` and availability route `GET /api/v1/programs/:programId/availability`.
 - [03-reservation.md](./03-reservation.md) for submit and `GET /api/v1/applications`.
 - [04-release.md](./04-release.md) for release submit and `RELEASE_PENDING`.
-- [05-outbound-letters.md](./05-outbound-letters.md) for table `outbox_letter`, unsent rows where `published_at IS NULL`, outbound topic `capacity.letters`, and `userId` on the payload.
+- [05-outbound-letters.md](./05-outbound-letters.md) for table `"OutboxLetter"`, unsent rows where `"publishedAt" IS NULL`, outbound topic `capacity.letters`, and `userId` on the payload.
 - [06-inbound-inbox.md](./06-inbound-inbox.md) for inbound topic `treasury.inbound`, consumer group `financing-program.treasury-inbound`, and `invoice_decision`.
 - [09-bulk-application.md](./09-bulk-application.md) for when an injected decision moves capacity.
 
@@ -65,7 +65,7 @@ Specify how a developer runs the capacity flows on the existing shell, and the o
 
 ### Operator-visible state
 
-- Unsent letters: rows in `outbox_letter` where `published_at IS NULL` (specification 05).
+- Unsent letters: rows in `"OutboxLetter"` where `"publishedAt" IS NULL` (specification 05).
 - Limit, reserved, and available: PostgreSQL columns on `"Program"`. Redis is never their source.
 - Applications: `GET /api/v1/applications` for the caller’s pending and decided rows.
 
@@ -104,7 +104,7 @@ Every row in this table requires a valid Bearer token.
 
 ### Operator query of unsent letters
 
-- Query PostgreSQL: `SELECT id, kind, program_id, user_id, published_at FROM outbox_letter WHERE program_id = 'local-fixture' AND published_at IS NULL ORDER BY occurred_at, id;`
+- Query PostgreSQL: `SELECT "id", "kind", "programId", "userId", "publishedAt" FROM "OutboxLetter" WHERE "programId" = 'local-fixture' AND "publishedAt" IS NULL ORDER BY "occurredAt", "id";`
 - No admin HTTP route is added (specification 05 AC-12).
 
 ### Local operator sequence (NFR-20)
@@ -113,20 +113,20 @@ Described as an operator sequence. This document does not write a compose file.
 
 1. Start PostgreSQL and Redis with the existing local stack (`docker compose up -d database cache`). Redis is platform throttling storage only; it is not a source of limit, reserved, or available.
 2. Start a local Kafka broker reachable at `localhost:9092` with no SASL and no TLS. This is a local exception (NFR-19).
-3. Apply migrations and seed (`npm run db:init`, `npm run db:seed`) so the fixture program and seeded users exist. Same-currency local sequence does not require `FX_RATES`.
+3. Apply migrations and seed (`npm run db:init`, `npm run db:seed`) so the fixture program and seeded users exist. Same-currency local sequence does not require `FX_RATES`. A missing `FX_RATES` does not stop the process.
 4. Start the service (`npm run start:dev`).
 5. Obtain a token (`POST /api/v1/auth/login` with `user1@example.com`). Keep the token `sub` as the expected `userId`.
 6. Read the fixture: `GET /api/v1/programs/local-fixture/availability` with the Bearer token. Reserved 0, available 1,000,000,000.
 7. Submit an application against `local-fixture` for invoice `local-invoice`, amount 100,000.00 USD, idempotency key `local-reserve-1`. Expect `pending_for_approval`. Availability still reserved 0.
 8. List applications: `GET /api/v1/applications`. The pending application for `local-invoice` is present and owned by the token user.
-9. Query `outbox_letter` (or wait for publish) and confirm one letter of kind `application` with that `userId`.
+9. Query `"OutboxLetter"` (or wait for publish) and confirm one letter of kind `application` with that `userId`.
 10. Publish one inbound `invoice_decision` to `treasury.inbound` for program `local-fixture`, invoice `local-invoice`, `subject` `application`, `decision` `approved` (payload in AC-10).
-11. Read availability until reserved is 10,000,000 and available is 990,000,000. Keep the `reservationId` from the approved application (via applications list or DB).
+11. Read availability until reserved is 10,000,000 and available is 990,000,000. `GET /api/v1/applications` returns `reservationId` on the approved item. Keep that id. Do not read it from the database.
 12. Submit a full release with repayment id `local-repay-1`. Expect `pending_for_approval`. Availability still shows the hold.
 13. Submit a second release with repayment id `local-repay-2`. Expect `RELEASE_PENDING`.
 14. Publish one inbound `invoice_decision` for the release: `subject` `release`, `decision` `approved`, `repaymentId` `local-repay-1`.
 15. Read availability until reserved is 0 and available is 1,000,000,000.
-16. Confirm two outbound letters (application and release) on `capacity.letters` or in `outbox_letter`.
+16. Confirm two outbound letters (application and release) on `capacity.letters` or in `"OutboxLetter"`.
 
 ## Rules
 
@@ -138,7 +138,7 @@ Described as an operator sequence. This document does not write a compose file.
 - **R-6 (NFR-18).** Tokens, credentials, and authorization headers are omitted from logs.
 - **R-7 (NFR-22).** Logs for capacity changes and message handling include the request trace id and the program id.
 - **R-8 (FR-65, NFR-20).** A developer can complete the operator sequence in Operations.
-- **R-9 (NFR-23).** Unsent letters are visible in `outbox_letter`. No public admin API is added.
+- **R-9 (NFR-23).** Unsent letters are visible in `"OutboxLetter"`. No public admin API is added.
 - **R-10 (invariant 5).** Limit, reserved, and available live in PostgreSQL. Redis is never their source.
 - **R-11.** HTTP responses stay `{ data }` or `{ data, meta }`. Errors stay `{ code, message, status, details }` plus the `X-Trace-Id` header. A missing or bad token stays `USER_IS_NOT_AUTHORIZED` / 401.
 

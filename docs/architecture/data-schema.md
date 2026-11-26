@@ -180,7 +180,7 @@ Letter written in the same transaction as a successful application or release su
 
 ### `InboxMessage`
 
-One stored treasury message per `messageId`. No foreign key to `Program`: an unknown program is still recorded (FR-35). Duplicate `messageId` inserts nothing. Poison rows keep an undecodable payload (`poison = true`) so later valid messages continue.
+One stored treasury message per `messageId`. No foreign key to `Program`: an unknown program is still recorded (FR-35). Duplicate `messageId` inserts nothing. Poison rows set `poison` true so later valid messages continue; they keep `disposition` and `appliedAt` null. A non-JSON body is stored as `{ "raw": "<utf8>" }` because `payload` is JSONB. When the body has no usable message id, the id is `poison:<topic>:<partition>:<offset>` (last 128 characters if longer). `programId` falls back to the Kafka key, then to `unknown`. Poison `type` is the body `type` when that value passes the id rules, otherwise `unknown`. Specification 06 applies rows with `appliedAt` null and `poison` false on startup, in store order per program, before newer records.
 
 | Column        | Type           | Constraints           | Description                                                         |
 | ------------- | -------------- | --------------------- | ------------------------------------------------------------------- |

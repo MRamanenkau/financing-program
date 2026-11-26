@@ -1,5 +1,5 @@
 <!-- cspell:ignore VARCHAR SMALLINT -->
-**Status:** ⏸ hold · **Version:** unscheduled · **Date:** 2026-11-25 · **Modules:** `src/features/programs`, `src/features/reservations`, `src/features/releases`, `src/features/treasury-inbox`, `src/features/outbox`, `database-manager` (lock and uniqueness notes only; the owner lands the migration)
+**Status:** ⏸ hold · **Version:** unscheduled · **Date:** 2026-11-26 · **Modules:** `src/features/programs`, `src/features/reservations`, `src/features/releases`, `src/features/treasury-inbox`, `src/features/outbox`, `database-manager` (lock and uniqueness notes only; the owner lands the migration)
 
 # Specification: Concurrency and transactions
 
@@ -39,7 +39,7 @@ Define the PostgreSQL transaction boundaries and the serialization that make the
 - [02-program-position.md](./02-program-position.md) for the `Program` row, derive-available, and committed availability reads.
 - [03-reservation.md](./03-reservation.md) for the submit transaction’s rows and which refusals FR-57 stores.
 - [04-release.md](./04-release.md) for the release submit transaction’s rows, including the pending-release exclusion.
-- [05-outbound-letters.md](./05-outbound-letters.md) for `outbox_letter` insert inside the success submit transaction and publish outside it.
+- [05-outbound-letters.md](./05-outbound-letters.md) for `"OutboxLetter"` insert inside the success submit transaction and publish outside it.
 - [06-inbound-inbox.md](./06-inbound-inbox.md) for inbox uniqueness on `message_id` and ack after the storing transaction.
 - [08-bulk-intake.md](./08-bulk-intake.md) and [09-bulk-application.md](./09-bulk-application.md) for decision store and apply outcomes.
 - [01-money-and-fx.md](./01-money-and-fx.md) for rate recording immutability (invariant 4).
@@ -52,7 +52,7 @@ One program id is one serialization unit for position-changing writers. Two diff
 
 Position-changing writers for one program are: approved application apply that opens a hold, approved release apply that frees capacity, and the insufficient-available reject path that still finalizes the application status while holding the program lock so two approvals cannot both pass the available check.
 
-Writers that do not take the program lock for capacity: application submit (pending row only), release submit (pending row only, but see pending-release uniqueness below), inbox store with no apply yet, availability read, applications list, outbox publish.
+Writers that do not take the program lock for capacity: application submit (pending row, `InvoiceOccupancy`, letter, idempotency snapshot), release submit (pending row under the reservation lock, letter, repayment snapshot), inbox store with no apply yet, availability read, applications list, outbox publish.
 
 ### Lock mechanism (Agent’s call AC-1)
 
@@ -62,13 +62,13 @@ Inside every position-changing transaction for an existing program, the first st
 SELECT ... FROM "Program" WHERE "id" = $1 FOR NO KEY UPDATE;
 ```
 
-Default isolation stays Read Committed (Agent’s call AC-2). The balance columns (`limit_minor`, `reserved_minor`, `available_minor`) are read and written in PostgreSQL in that same transaction. Redis is never their source.
+Default isolation stays Read Committed (Agent’s call AC-2). The balance columns (`limitMinor`, `reservedMinor`, `availableMinor`) are read and written in PostgreSQL in that same transaction. Redis is never their source.
 
 `FOR NO KEY UPDATE` blocks another `FOR NO KEY UPDATE` on the same row, so two approval applies cannot interleave on one program.
 
 ### Pending release exclusion
 
-Release submit does not take the program capacity lock. It enforces at most one `pending_for_approval` release per reservation with a unique partial index or an equivalent transactional check under a reservation row lock:
+Release submit does not take the program capacity lock. It enforces at most one `pending_for_approval` release per reservation with the unique `pendingReservationId` column, under a reservation row lock:
 
 ```sql
 SELECT ... FROM "Reservation" WHERE "id" = $1 FOR UPDATE;
@@ -89,15 +89,21 @@ Specification 02’s availability read takes no row lock. Specification 03’s a
 
 ### Submit transactions
 
-**Application submit success:** insert application (`pending_for_approval`), insert outbox letter, insert idempotency success snapshot. No program balance update.
+**Application submit success:** insert application (`pending_for_approval`), insert `InvoiceOccupancy`, insert `"OutboxLetter"`, insert idempotency success snapshot. No program balance update. Two submits for different invoices may both commit as pending. Two submits for the same invoice cannot: the occupancy primary key makes the second `INVOICE_ALREADY_RESERVED`.
 
-**Release submit success:** lock reservation, insert pending release, insert outbox letter, insert repayment snapshot. No program balance update and no outstanding update.
+**Release submit success:** lock reservation, insert pending release with `pendingReservationId` set, insert `"OutboxLetter"`, insert repayment snapshot. No program balance update and no outstanding update.
 
-**Remembered refusals:** insert only the idempotency or repayment refusal snapshot when FR-57 requires it.
+**Remembered refusals:** insert only the idempotency or repayment refusal snapshot for the business refusals specifications 03 and 04 list. Auth, DTO failures, and `RESERVATION_NOT_FOUND` are not stored.
+
+**Unique-key conflict:** if two requests insert the same `(userId, idempotencyKey)` or the same `repaymentId`, the loser re-reads the committed snapshot and returns it, or `IDEMPOTENCY_KEY_REUSED` / `REPAYMENT_CONFLICT` when the body differs. The loser does not return a database error to the client.
+
+**Occupancy primary-key conflict:** if two application submits race on the same `invoiceId`, the loser of the `InvoiceOccupancy` insert stores and returns `INVOICE_ALREADY_RESERVED`. It is not a 500.
+
+**Pending-release unique-key conflict:** if two release submits race on the same reservation’s `pendingReservationId`, the loser stores and returns `RELEASE_PENDING`. It is not a 500.
 
 ### Apply transaction
 
-Specification 09 owns the write set. This document requires it to hold the program lock before reading available, converting, and writing reserved or outstanding columns. Inbox `appliedAt` and disposition are written in the same transaction as any position change.
+Specification 09 owns the write set. Before taking the program lock, specification 09 checks that a `Program` row exists. If none exists, it sets inbox `skipped` and `appliedAt` without a lock and without inserting a program. When the row exists, this document requires it to hold the program lock (`FOR NO KEY UPDATE`) before reading available, converting, and writing reserved or outstanding columns. Inbox `appliedAt` and disposition are written in the same transaction as any position change or status finalization. Specification 06 applies one stored message before the next record on the partition, and on startup applies rows with `appliedAt` null and `poison` false in (`programId`, `storedAt`, `messageId`) order, so two approvals of one program stay in store order as well as under this lock.
 
 ### Outbox publish
 
@@ -118,8 +124,8 @@ Outside any HTTP or apply transaction. Setting `publishedAt` does not take the p
 
 - **AC-1.** Concurrent approved application applies on one program with insufficient combined available: one opens the hold, the other ends `rejected` for insufficient available.
 - **AC-2.** Concurrent release submits on one reservation: one succeeds pending, the other is `RELEASE_PENDING`.
-- **AC-3.** Application submit under concurrency does not change reserved when both succeed as pending.
-- **AC-4.** Apply holds `FOR NO KEY UPDATE` on the program before reading available.
+- **AC-3.** Two application submits for different invoices under concurrency do not change reserved when both succeed as pending. Two submits for one invoice cannot both insert `InvoiceOccupancy`.
+- **AC-4.** Apply holds `FOR NO KEY UPDATE` on the program before reading available when the program row exists. Unknown program skips without that lock.
 
 ## Open questions
 
@@ -130,10 +136,13 @@ None.
 | Decision | Choice | Date |
 | --- | --- | --- |
 | Capacity race site | Approval apply, not submit. | 2026-11-25 |
-| Pending release exclusion | Reservation row lock plus unique pending status. | 2026-11-25 |
+| Pending release exclusion | Reservation row lock plus unique `pendingReservationId`. | 2026-11-25 |
+| Occupancy and pending unique losers | `INVOICE_ALREADY_RESERVED` and `RELEASE_PENDING`, not a database error. | 2026-11-26 |
+| Unknown program lock | No `FOR NO KEY UPDATE` when the program row is missing. | 2026-11-26 |
 
 ## Agent's calls (to check)
 
 - **AC-1.** `FOR NO KEY UPDATE` on the program for capacity-changing apply.
 - **AC-2.** Read Committed isolation.
 - **AC-4.** Lock order program then children for apply; reservation then release for submit.
+- **AC-5.** The idempotency or repayment unique-key loser re-reads the stored snapshot.
