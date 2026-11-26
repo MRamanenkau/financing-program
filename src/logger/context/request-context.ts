@@ -26,6 +26,10 @@ const RequestContext = {
   run(traceId: string, callback: () => void): void {
     storage.run({ queryCount: 0, traceId }, callback);
   },
+
+  runAsync<T>(traceId: string, callback: () => Promise<T>): Promise<T> {
+    return storage.run({ queryCount: 0, traceId }, callback);
+  },
 };
 
 export { RequestContext };

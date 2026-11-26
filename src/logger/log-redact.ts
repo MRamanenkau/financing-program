@@ -6,7 +6,9 @@ export const logRedact = {
     'req.body.password',
     'req.body.email',
     'req.body.token',
+    'req.body.accessToken',
     'password',
     'token',
+    'accessToken',
   ],
 };

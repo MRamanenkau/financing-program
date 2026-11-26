@@ -1,5 +1,5 @@
 <!-- cspell:ignore VARCHAR SMALLINT -->
-**Status:** ⏸ hold · **Version:** unscheduled · **Date:** 2026-11-26 · **Modules:** `src/api/reservations`, `src/api/applications`, `src/features/reservations`, `src/error-handler`, `database-manager`
+**Status:** ✔️ done · **Version:** unscheduled · **Date:** 2026-11-26 · **Modules:** `src/api/reservations`, `src/api/applications`, `src/features/reservations`, `src/error-handler`, `database-manager`
 
 # Specification: Application submit and list
 
@@ -182,7 +182,7 @@ Response `200`:
 | Code | HTTP | When | Position |
 | --- | --- | --- | --- |
 | `USER_IS_NOT_AUTHORIZED` | 401 | Missing or bad token. | Unchanged |
-| `DTO_VALIDATION_ERROR` | 400 | Structural validation, including a non-integer amount, forbidden `userId` or `quote`. Not stored. | Unchanged |
+| `DTO_VALIDATION_ERROR` | 422 | Structural validation, including a non-integer amount, forbidden `userId` or `quote`, missing or invalid `Idempotency-Key`. Not stored. | Aligned to live API (422) |
 | `CURRENCY_UNSUPPORTED` | 422 | Currency outside the closed set. Not stored. | Unchanged |
 | `PROGRAM_NOT_FOUND` | 404 | Unknown program. | Unchanged |
 | `AMOUNT_NOT_POSITIVE` | 422 | Zero or negative amount. | Unchanged |
@@ -219,3 +219,7 @@ None.
 - **AC-2.** Idempotency key is the `Idempotency-Key` header, scoped by the token `sub`.
 - **AC-3.** Route path stays `/reservations` for submit; list is `/applications` and includes `reservationId`.
 - **AC-4.** `invoiceId` and the idempotency key use specification 02’s length and character rules.
+
+## Conclusions
+
+Implemented `POST /api/v1/programs/:programId/reservations` and `GET /api/v1/applications` under `ReservationsModule`. Submit writes a pending `Application`, `InvoiceOccupancy`, application `OutboxLetter`, and `ApplicationIdempotency` snapshot in one transaction without changing program reserved or available. Auth and structural failures (including `CURRENCY_UNSUPPORTED` and `DTO_VALIDATION_ERROR` 422) are not stored; business refusals are replayable. Unique conflicts re-read the snapshot or store `INVOICE_ALREADY_RESERVED` and are not 500s. Unit and e2e coverage: AC-1 through AC-6. OpenAPI and `docs/architecture/api.md` include both routes. Spec 04 is done; specs 05–12 remain on hold.

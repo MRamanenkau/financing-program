@@ -1,4 +1,4 @@
-**Status:** ⏸ hold · **Version:** unscheduled · **Date:** 2026-11-25 · **Modules:** none (catalogue only; a later implementation would touch the modules named in specifications 01–11)
+**Status:** ✔️ done · **Version:** unscheduled · **Date:** 2026-11-26 · **Modules:** none (catalogue only; a later implementation would touch the modules named in specifications 01–11)
 
 # Specification: Acceptance catalogue
 
@@ -104,19 +104,164 @@ Map every accepted requirement onto the specification that owns it and the test 
 | FR-63 | 03, 11 | Any token; list scoped to user |
 | FR-64 | 11 | Health unauthenticated |
 | FR-65 | 11 | Local stack with fixture. `FX_RATES` is available for cross-currency approval and is not required to boot |
-| NFR-1..4 | 01, 09, 10 | Money and atomicity |
-| NFR-5..7 | 02, 10 | Consistency under load |
-| NFR-8..12 | 05, 06 | Messaging |
+| NFR-1 | 01, 09, 10 | Integer minor units; floating-point rejected |
+| NFR-2 | 01, 09 | Half-even; final release removes residue |
+| NFR-3 | 01, 09, 10 | Atomic submit/apply; rate at approval |
+| NFR-4 | 01, 09, 10 | Invariants after commit |
+| NFR-5 | 02, 10 | Concurrent approvals serialized |
+| NFR-6 | 02, 03, 10 | Pending visible; position after apply |
+| NFR-7 | 02, 10 | Availability from committed position |
+| NFR-8 | 06 | Inbox exactly once per message id |
+| NFR-9 | 05 | Outbound at least once; letter id |
+| NFR-10 | 06 | Inbound ordering key is program id |
+| NFR-11 | 05 | Sender retries until published |
+| NFR-12 | 05, 06 | Lag delays decisions only |
 | NFR-13 | 06 | Database down: no inbound ack |
 | NFR-14 | 05, 11 | Kafka down: submits and reads continue, letters wait |
 | NFR-15 | 03, 04 | Stable refusal codes, position unchanged |
 | NFR-16 | 06 | Poison retained, later messages continue |
-| NFR-17..19 | 11 | Security |
-| NFR-20..23 | 05, 11 | Operations |
-| NFR-24..25 | 02, 05, 09 | Audit and retention |
-| NFR-26..27 | 06, 10 | Performance; one invoice per message |
-| NFR-28..29 | 12, 11 | Catalogue and automated coverage |
+| NFR-17 | 11 | Bearer on business endpoints |
+| NFR-18 | 11 | Tokens redacted from logs |
+| NFR-19 | 11 | Local Kafka without broker auth (documented) |
+| NFR-20 | 11 | Local operator sequence |
+| NFR-21 | 11 | Health readiness |
+| NFR-22 | 11 | Trace id and program id in logs |
+| NFR-23 | 05, 11 | Outbox send state queryable |
+| NFR-24 | 02, 05, 09 | Audit fields on position change |
+| NFR-25 | 05, 06, 09 | Retention of rates, message ids, letter ids |
+| NFR-26 | 06, 10 | Correct concurrent position; consume order |
+| NFR-27 | 06, 08 | One invoice per message; no parts/bulks/watermarks |
+| NFR-28 | 12 | Catalogue indexes decisions and agent calls |
+| NFR-29 | 12, 11 | Automated coverage named below |
 | NFR-30 | 03, 05, 11 | User id from token `sub` |
+
+## Proof
+
+Each row cites an existing `it` title. Uncovered means no `it` proves that requirement; closest tests are noted only when they do not satisfy the requirement as written.
+
+| Id | Proof |
+| --- | --- |
+| FR-1 | `test/programs.e2e-spec.ts` · `returns the local-fixture position without appliedRevision` |
+| FR-2 | `src/features/money/amount.spec.ts` · `constructs a movement amount`; `src/features/money/convert.spec.ts` · `converts a JPY invoice with exponent 0` |
+| FR-3 | `src/features/programs/programs.service.spec.ts` · `deriveAvailable returns limit minus reserved`; `test/programs.e2e-spec.ts` · `returns 404 for POST, PUT, and PATCH on the program path` |
+| FR-4 | `test/programs.e2e-spec.ts` · `returns the local-fixture position without appliedRevision`; `src/features/treasury-inbox/treasury-inbox.service.spec.ts` · `acks a limit_update payload as poison without apply` |
+| FR-5 | `test/programs.e2e-spec.ts` · `returns 404 for POST, PUT, and PATCH on the program path` |
+| FR-6 | `test/applications.e2e-spec.ts` · `submits a pending application without moving reserved or available` |
+| FR-7 | `src/features/invoice-decisions/apply-outcome.spec.ts` · `converts FR-28 EUR to USD at 1.08 and opens the hold` |
+| FR-8 | `test/applications.e2e-spec.ts` · `returns 409 when the invoice is already occupied` |
+| FR-9 | `src/features/invoice-decisions/apply-outcome.spec.ts` · `converts FR-28 EUR to USD at 1.08 and opens the hold` |
+| FR-10 | `test/applications.e2e-spec.ts` · `submits a pending application without moving reserved or available`; `test/invoice-decisions.e2e-spec.ts` · `applies an approved same-currency application and moves reserved` |
+| FR-11 | `src/features/invoice-decisions/apply-outcome.spec.ts` · `rejects insufficient available with rejected_insufficient`; `src/features/invoice-decisions/invoice-decisions.repository.spec.ts` · `rejects insufficient available without updating program balances` |
+| FR-12 | `test/applications.e2e-spec.ts` · `stores PROGRAM_NOT_FOUND and replays it`; `stores AMOUNT_NOT_POSITIVE for zero and replays it`; `src/features/invoice-decisions/apply-outcome.spec.ts` · `rejects a zero conversion` |
+| FR-13 | `src/features/invoice-decisions/apply-outcome.spec.ts` · `rejects when FX_RATES is missing for the pair`; `src/features/money/fx-rate.spec.ts` · `throws FX_RATE_NOT_POSITIVE for a leading minus or a zero rate` |
+| FR-14 | `src/features/money/convert.spec.ts` · `returns the source amount for the same currency without reading FX_RATES` |
+| FR-15 | `test/applications.e2e-spec.ts` · `submits a pending application without moving reserved or available`; `lists only the caller applications with reservationId null while pending` |
+| FR-16 | `test/releases.e2e-spec.ts` · `submits a pending release without moving reserved, available, or outstanding` |
+| FR-17 | `src/features/invoice-decisions/apply-outcome.spec.ts` · `converts a partial same-currency release without reading FX_RATES`; `frees outstanding program via Final release even when the env rate changed` |
+| FR-18 | `src/features/invoice-decisions/apply-outcome.spec.ts` · `rejects a treasury rejection and clears pending`; `converts a partial same-currency release without reading FX_RATES` |
+| FR-19 | `src/features/invoice-decisions/apply-outcome.spec.ts` · `frees outstanding program via Final release even when the env rate changed`; `src/features/money/convert.spec.ts` · `returns the outstanding program balance without converting again` |
+| FR-20 | `test/releases.e2e-spec.ts` · `refuses an amount above outstanding without clamping`; `returns RELEASE_PENDING for a second release while one is pending` |
+| FR-21 | `test/releases.e2e-spec.ts` · `stores PARTIAL_CANCELLATION when cancellation is below outstanding`; `accepts a full cancellation equal to outstanding` |
+| FR-22 | `test/releases.e2e-spec.ts` · `returns RESERVATION_NOT_FOUND without storing a snapshot` |
+| FR-23 | `src/features/invoice-decisions/apply-outcome.spec.ts` · `frees outstanding program via Final release even when the env rate changed`; `converts a partial same-currency release without reading FX_RATES` |
+| FR-24 | `test/programs.e2e-spec.ts` · `returns the local-fixture position without appliedRevision` |
+| FR-25 | `test/programs.e2e-spec.ts` · `returns the local-fixture position without appliedRevision` |
+| FR-26 | `test/programs.e2e-spec.ts` · `does not change availability when a pending application exists` |
+| FR-27 | `test/programs.e2e-spec.ts` · `returns the committed reserved and available after a position update`; `test/invoice-decisions.e2e-spec.ts` · `applies an approved same-currency application and moves reserved` |
+| FR-28 | `src/features/money/convert.spec.ts` · `holds FR-28 EUR to USD at 1.08`; `src/features/invoice-decisions/apply-outcome.spec.ts` · `converts FR-28 EUR to USD at 1.08 and opens the hold` |
+| FR-29 | Uncovered. Closest separate tests: `converts a partial same-currency release without reading FX_RATES` and `frees outstanding program via Final release even when the env rate changed` in `src/features/invoice-decisions/apply-outcome.spec.ts`. Neither runs a partial repayment and then a final repayment that frees the residue |
+| FR-30 | `src/features/money/convert.spec.ts` · `rounds half-even ties to the even neighbor`; `converts a JPY invoice with exponent 0` |
+| FR-31 | `src/features/treasury-inbox/treasury-inbox.consumer.spec.ts` · `commits then applies an applicable message`; `runs the sweep then subscribes when brokers are configured` |
+| FR-32 | `src/features/treasury-inbox/treasury-inbox.service.spec.ts` · `acks a limit_update payload as poison without apply`; `src/features/treasury-inbox/classify-inbound.spec.ts` · `treats unknown type including limit_update as poison`; `test/programs.e2e-spec.ts` · `returns 404 for POST, PUT, and PATCH on the program path` |
+| FR-33 | `src/features/invoice-decisions/invoice-decision.spec.ts` · `returns the canonical application decision`; `src/features/treasury-inbox/classify-inbound.spec.ts` · `classifies a valid application decision` |
+| FR-34 | `src/features/reservations/reservations.repository.spec.ts` · `writes application, occupancy, letter, and success snapshot in one transaction`; `src/features/outbox/outbox-sender.service.spec.ts` · `marks published letters in list order after broker accept`; `src/features/treasury-inbox/classify-inbound.spec.ts` · `classifies a valid application decision` |
+| FR-35 | `src/features/invoice-decisions/invoice-decisions.service.spec.ts` · `skips without a program lock when the program is unknown`; `src/features/invoice-decisions/apply-outcome.spec.ts` · `skips when no pending application matches`; `skips when no pending release matches` |
+| FR-36 | `src/features/invoice-decisions/invoice-decisions.repository.spec.ts` · `opens a reservation and updates reserved under the program lock`; `rolls back when the inbox row was already applied` |
+| FR-37 | `src/features/treasury-inbox/treasury-inbox.service.spec.ts` · `acks without inserting again when messageId is already stored`; `src/features/invoice-decisions/apply-outcome.spec.ts` · `skips when no pending application matches` |
+| FR-38 | `src/features/invoice-decisions/apply-outcome.spec.ts` · `converts FR-28 EUR to USD at 1.08 and opens the hold`; `rejects insufficient available with rejected_insufficient` |
+| FR-39 | `src/features/invoice-decisions/apply-outcome.spec.ts` · `rejects a treasury rejection without moving capacity` |
+| FR-40 | `src/features/invoice-decisions/apply-outcome.spec.ts` · `frees outstanding program via Final release even when the env rate changed`; `rejects a treasury rejection and clears pending` |
+| FR-41 | `src/features/treasury-inbox/classify-inbound.spec.ts` · `stores a non-JSON body as truncated raw utf8`; `treats missing required fields as poison`; `src/features/treasury-inbox/treasury-inbox.service.spec.ts` · `acks a newly inserted poison row without apply` |
+| FR-42 | `src/features/treasury-inbox/treasury-inbox.service.spec.ts` · `acks a limit_update payload as poison without apply`; `src/features/treasury-inbox/classify-inbound.spec.ts` · `treats unknown type including limit_update as poison` |
+| FR-43 | Uncovered as Kafka consume-order proof. Closest: `src/features/treasury-inbox/treasury-inbox.service.spec.ts` · `applies unapplied rows in repository order` (startup sweep only) |
+| FR-44 | `src/features/treasury-inbox/treasury-inbox.service.spec.ts` · `acks without inserting again when messageId is already stored`; `src/features/invoice-decisions/invoice-decisions.repository.spec.ts` · `opens a reservation and updates reserved under the program lock` (`appliedAt` with disposition in the same apply) |
+| FR-45 | `src/features/treasury-inbox/classify-inbound.spec.ts` · `stores a non-JSON body as truncated raw utf8`; `src/features/treasury-inbox/treasury-inbox.service.spec.ts` · `acks a newly inserted poison row without apply` |
+| FR-46 | `src/features/reservations/reservations.repository.spec.ts` · `writes application, occupancy, letter, and success snapshot in one transaction`; `src/features/reservations/releases.repository.spec.ts` · `locks the reservation then writes release, letter, and success snapshot under Read Committed` |
+| FR-47 | `src/features/reservations/reservations.repository.spec.ts` · `writes application, occupancy, letter, and success snapshot in one transaction`; `src/features/invoice-decisions/invoice-decisions.repository.spec.ts` · `opens a reservation and updates reserved under the program lock` (`createOutboxLetter` not called) |
+| FR-48 | `src/features/outbox/letter-payload.spec.ts` · `maps an application letter without release fields, programCurrencyAmount, or rate`; `maps a release letter without applicationId, programCurrencyAmount, or rate`; `test/applications.e2e-spec.ts` · `submits a pending application without moving reserved or available` (`userId` on the letter) |
+| FR-49 | `src/features/outbox/outbox-sender.service.spec.ts` · `leaves publishedAt unset and stops the poll when produce rejects`; `marks only the accepted letter when a later produce rejects` |
+| FR-50 | Uncovered. No `it` asserts that republishing the same letter id is safe for treasury as a duplicate key |
+| FR-51 | `src/features/outbox/letter-payload.spec.ts` · `maps an application letter without release fields, programCurrencyAmount, or rate`; `src/features/treasury-inbox/classify-inbound.spec.ts` · `treats bulk_part type as poison`; `treats unknown type including limit_update as poison` (negative proof that limit/bulk outbound kinds do not exist) |
+| FR-52 | `test/applications.e2e-spec.ts` · `replays the original success body and status for the same key and body` |
+| FR-53 | `test/applications.e2e-spec.ts` · `returns 409 when the same key is reused with a different body` |
+| FR-54 | `test/applications.e2e-spec.ts` · `returns 409 when the invoice is already occupied` |
+| FR-55 | `test/releases.e2e-spec.ts` · `replays a matching success snapshot at 200` |
+| FR-56 | `src/features/reservations/releases.service.spec.ts` · `stores HOLD_ALREADY_CLOSED for a closed reservation` |
+| FR-57 | `src/features/reservations/reservations.service.spec.ts` · `replays a stored refusal snapshot`; `src/features/reservations/releases.service.spec.ts` · `replays a stored refusal snapshot`; `test/applications.e2e-spec.ts` · `stores PROGRAM_NOT_FOUND and replays it` |
+| FR-58 | `test/invoice-decisions.e2e-spec.ts` · `leaves reserved unchanged when both approvals would exceed available under concurrency` |
+| FR-59 | `test/releases.e2e-spec.ts` · `returns RELEASE_PENDING for a second release while one is pending`; `under concurrency one release submit succeeds and the other is RELEASE_PENDING`. Concurrent release *approvals* that together exceed the hold: uncovered |
+| FR-60 | `src/features/invoice-decisions/invoice-decisions.repository.spec.ts` · `opens a reservation and updates reserved under the program lock` (`FOR NO KEY UPDATE`); `test/invoice-decisions.e2e-spec.ts` · `leaves reserved unchanged when both approvals would exceed available under concurrency` |
+| FR-61 | `test/applications.e2e-spec.ts` · `replays the original success body and status for the same key and body`; `src/features/reservations/reservations.service.spec.ts` · `on submit unique conflict re-reads and returns the committed snapshot`; `src/features/reservations/releases.service.spec.ts` · `on submit unique conflict re-reads and returns the committed snapshot` |
+| FR-62 | `test/programs.e2e-spec.ts` · `returns 401 without a Bearer token`; `returns 401 for a tampered token`; `test/applications.e2e-spec.ts` · `returns 401 without a Bearer token`; `test/releases.e2e-spec.ts` · `returns 401 without a Bearer token` |
+| FR-63 | `test/applications.e2e-spec.ts` · `lists only the caller applications with reservationId null while pending`; `src/common/guards/auth.guard.spec.ts` · `sets userId on request from a valid Bearer token` |
+| FR-64 | `test/health.e2e-spec.ts` · `returns 200 with a status field`; `src/common/guards/auth.guard.spec.ts` · `returns true for public routes without checking auth` |
+| FR-65 | Partial: `src/config/fx.config.spec.ts` · `loads when FX_RATES is unset`; fixture read in `test/programs.e2e-spec.ts` · `returns the local-fixture position without appliedRevision`. Full local operator walk as one automated sequence: uncovered (`test/capacity-flow.e2e-spec.ts` not in the tree) |
+| NFR-1 | `src/features/money/amount.spec.ts` · `rejects a non-integer movement amount`; `constructs a movement amount` |
+| NFR-2 | `src/features/money/convert.spec.ts` · `rounds half-even ties to the even neighbor`; `returns the outstanding program balance without converting again` |
+| NFR-3 | `src/features/reservations/reservations.repository.spec.ts` · `writes application, occupancy, letter, and success snapshot in one transaction`; `src/features/invoice-decisions/invoice-decisions.repository.spec.ts` · `opens a reservation and updates reserved under the program lock`; `src/features/invoice-decisions/apply-outcome.spec.ts` · `rejects when FX_RATES is missing for the pair` |
+| NFR-4 | `src/features/programs/program-position.spec.ts` · `deriveAvailable throws when reserved exceeds limit`; `src/features/invoice-decisions/invoice-decisions.repository.spec.ts` · `rejects insufficient available without updating program balances` |
+| NFR-5 | `test/invoice-decisions.e2e-spec.ts` · `leaves reserved unchanged when both approvals would exceed available under concurrency` |
+| NFR-6 | `test/applications.e2e-spec.ts` · `lists only the caller applications with reservationId null while pending`; `test/programs.e2e-spec.ts` · `does not change availability when a pending application exists`; `returns the committed reserved and available after a position update` |
+| NFR-7 | `test/programs.e2e-spec.ts` · `returns the committed reserved and available after a position update` |
+| NFR-8 | `src/features/treasury-inbox/treasury-inbox.service.spec.ts` · `acks without inserting again when messageId is already stored`; `src/features/treasury-inbox/inbox.repository.spec.ts` · `returns duplicate when create hits a unique constraint` |
+| NFR-9 | Uncovered for letter-id duplicate-key safety (same gap as FR-50). Closest outbound at-least-once: `src/features/outbox/outbox-sender.service.spec.ts` · `leaves publishedAt unset and stops the poll when produce rejects` |
+| NFR-10 | Uncovered as Kafka ordering-key proof. Closest: `src/features/outbox/outbox-sender.service.spec.ts` · `marks published letters in list order after broker accept` (outbound key equals `programId`); inbound consume order gap is FR-43 |
+| NFR-11 | `src/features/outbox/outbox-sender.service.spec.ts` · `leaves publishedAt unset and stops the poll when produce rejects`; `marks published letters in list order after broker accept` |
+| NFR-12 | `src/features/outbox/outbox-sender.service.spec.ts` · `does not start a timer when brokers are not configured`; `test/applications.e2e-spec.ts` · `submits a pending application without moving reserved or available`; `test/programs.e2e-spec.ts` · `returns the local-fixture position without appliedRevision` |
+| NFR-13 | `src/features/treasury-inbox/treasury-inbox.service.spec.ts` · `returns retry when the store throws`; `src/features/treasury-inbox/treasury-inbox.consumer.spec.ts` · `does not commit when store returns retry` |
+| NFR-14 | `src/features/outbox/outbox-sender.service.spec.ts` · `does not start a timer when brokers are not configured`; `leaves publishedAt unset and stops the poll when produce rejects`; `src/features/treasury-inbox/treasury-inbox.consumer.spec.ts` · `does not subscribe when brokers are not configured`; `test/applications.e2e-spec.ts` · `submits a pending application without moving reserved or available` |
+| NFR-15 | `test/applications.e2e-spec.ts` · `stores PROGRAM_NOT_FOUND and replays it`; `test/releases.e2e-spec.ts` · `refuses an amount above outstanding without clamping`; `returns RELEASE_PENDING for a second release while one is pending` |
+| NFR-16 | `src/features/treasury-inbox/treasury-inbox.service.spec.ts` · `acks a newly inserted poison row without apply`; `src/features/treasury-inbox/classify-inbound.spec.ts` · `stores a non-JSON body as truncated raw utf8` |
+| NFR-17 | `src/common/guards/auth.guard.spec.ts` · `throws when Authorization header is absent`; `test/programs.e2e-spec.ts` · `returns 401 without a Bearer token` |
+| NFR-18 | `src/logger/log-redact.spec.ts` · `redacts Authorization headers and accessToken values`; `src/logger/log-redact.spec.ts` · `redacts password, email and token inside req.body` |
+| NFR-19 | Uncovered as an automated test. Documented in `docs/commands.md` and specification 11 AC-9 |
+| NFR-20 | Uncovered as one automated operator walk (`test/capacity-flow.e2e-spec.ts` not in the tree). Documented in `docs/commands.md` |
+| NFR-21 | `test/health.e2e-spec.ts` · `returns 200 with a status field`; `reports status as "ok"`; `src/modules/health/health.checks.spec.ts` · `runCritical runs database and shutdown checks and does not ping redis` |
+| NFR-22 | `src/logger/middlewares/trace-id.middleware.spec.ts` · `sets the traceId as response header`; `src/logger/context/run-kafka-handling.spec.ts` · `uses the active span id when a span is present`; `src/features/invoice-decisions/invoice-decisions.service.spec.ts` · `logs the program id when reserved and available move` |
+| NFR-23 | Uncovered as an operator HTTP API (specification 05 AC-12: none). Closest readable send state: `test/applications.e2e-spec.ts` · `submits a pending application without moving reserved or available` (`publishedAt` null on the letter); `src/features/outbox/outbox-sender.service.spec.ts` · `marks published letters in list order after broker accept` |
+| NFR-24 | `src/features/invoice-decisions/invoice-decisions.repository.spec.ts` · `opens a reservation and updates reserved under the program lock` (cause id, invoice and program amounts, rate, times on the reservation) |
+| NFR-25 | `src/features/treasury-inbox/treasury-inbox.service.spec.ts` · `acks without inserting again when messageId is already stored`; `src/features/invoice-decisions/invoice-decisions.repository.spec.ts` · `opens a reservation and updates reserved under the program lock` (stored rate); outbox letter id unique path exercised by insert in reservation/release repository specs |
+| NFR-26 | `test/invoice-decisions.e2e-spec.ts` · `leaves reserved unchanged when both approvals would exceed available under concurrency`. Kafka consume-order portion: same gap as FR-43 |
+| NFR-27 | `src/features/treasury-inbox/classify-inbound.spec.ts` · `treats bulk_part type as poison`; `classifies a valid application decision`; `src/features/invoice-decisions/invoice-decision.spec.ts` · `omits bulk field names from the canonical record` |
+| NFR-28 | This catalogue: Requirement ownership, Decisions coverage, and Agent’s calls index |
+| NFR-29 | See NFR-29 coverage below |
+| NFR-30 | `src/common/guards/auth.guard.spec.ts` · `sets userId on request from a valid Bearer token`; `test/applications.e2e-spec.ts` · `returns 422 when userId is present on the body`; `submits a pending application without moving reserved or available` (letter `userId`) |
+
+## NFR-29 coverage
+
+| Named case | Proof |
+| --- | --- |
+| Insufficient capacity on approval | `src/features/invoice-decisions/apply-outcome.spec.ts` · `rejects insufficient available with rejected_insufficient`; `src/features/invoice-decisions/invoice-decisions.repository.spec.ts` · `rejects insufficient available without updating program balances` |
+| Duplicate keys | `test/applications.e2e-spec.ts` · `returns 409 when the same key is reused with a different body`; `replays the original success body and status for the same key and body` |
+| Duplicate Kafka delivery | `src/features/treasury-inbox/treasury-inbox.service.spec.ts` · `acks without inserting again when messageId is already stored` |
+| Pending release blocks another release | `test/releases.e2e-spec.ts` · `returns RELEASE_PENDING for a second release while one is pending` |
+| Partial then final repayment | Uncovered. Closest separate: `converts a partial same-currency release without reading FX_RATES` and `frees outstanding program via Final release even when the env rate changed` in `src/features/invoice-decisions/apply-outcome.spec.ts` |
+| Foreign-currency conversion from `FX_RATES` | `src/features/invoice-decisions/apply-outcome.spec.ts` · `converts FR-28 EUR to USD at 1.08 and opens the hold`; `src/features/money/convert.spec.ts` · `holds FR-28 EUR to USD at 1.08` |
+| Two concurrent approvals | `test/invoice-decisions.e2e-spec.ts` · `leaves reserved unchanged when both approvals would exceed available under concurrency` |
+
+Refusal-before-success structure is the project test convention (`describe('negative cases')` before `describe('positive cases')`) and is present in the capacity specs cited above.
+
+## Uncovered (no inventing tests)
+
+| Gap | Ids |
+| --- | --- |
+| Partial then final repayment in one sequence | FR-29, NFR-29 row |
+| Letter-id duplicate-key publish safety | FR-50, NFR-9 |
+| Per-program Kafka consume order | FR-43, NFR-10, NFR-26 (order portion) |
+| Concurrent release *approvals* that together exceed the hold | FR-59 (approval half) |
+| One automated local operator walk | FR-65 (full walk), NFR-20 (`test/capacity-flow.e2e-spec.ts` absent) |
+| Local Kafka without auth as an automated assertion | NFR-19 (docs only) |
+| Operator outbox query as an HTTP API | NFR-23 (SQL/docs; no admin HTTP by design) |
 
 ## Decisions coverage
 
@@ -142,6 +287,8 @@ The following former owners are gone and must not be reintroduced:
 - Client-supplied FX quote on reserve
 - Availability `appliedRevision`
 - Capacity move on HTTP submit
+
+Poison and classify tests that reject `limit_update` and `bulk_part` are negative proof of FR-32, FR-51, and NFR-27. They are not live limit or bulk behavior.
 
 ## Agent’s calls index
 
@@ -175,3 +322,12 @@ None. Idempotency scope, release HTTP status, poison encoding, apply-after-ack r
 | Decision | Choice | Date |
 | --- | --- | --- |
 | Catalogue rebuild | Replace bulk/limit ownership with pending-approval ownership. | 2026-11-25 |
+| Proof map | Index existing `it` titles only; record gaps without inventing tests. | 2026-11-26 |
+
+## Conclusions
+
+Indexed every FR-1..FR-65 and NFR-1..NFR-30 against an existing test title or marked uncovered. Expanded the former NFR ranges in ownership. Agent’s calls from specifications 01–11 and design AC-1..AC-8 match the source files; the index is unchanged.
+
+NFR-29 cases with tests: insufficient capacity on approval, duplicate keys, duplicate Kafka delivery, pending-release block, `FX_RATES` conversion, and concurrent approvals. Uncovered: partial-then-final repayment (FR-29), letter-id duplicate publish (FR-50 / NFR-9), per-program Kafka consume order (FR-43 / NFR-10), concurrent release approvals (FR-59 half), the unwritten `test/capacity-flow.e2e-spec.ts` local walk (FR-65 / NFR-20), NFR-19 docs-only local broker auth, and NFR-23 without an admin HTTP API.
+
+This catalogue adds no capacity behavior and does not invent test names. The local-sequence e2e plan remains the place to write the operator walk.

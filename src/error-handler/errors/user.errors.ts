@@ -4,7 +4,7 @@ import { ErrorCategory } from '../constants/error-category';
 import { ErrorCodes } from '../constants/error.codes';
 import { BaseError } from './_base.error';
 
-export class UserIsNotAuthorizedError extends BaseError<void> {
+export class UserIsNotAuthorizedError extends BaseError<Record<string, never>> {
   static code = ErrorCodes.USER_IS_NOT_AUTHORIZED;
   static domain = ErrorCategory.DOMAIN;
   static message = 'User is not authorized';
@@ -16,6 +16,7 @@ export class UserIsNotAuthorizedError extends BaseError<void> {
       UserIsNotAuthorizedError.code,
       UserIsNotAuthorizedError.domain,
       UserIsNotAuthorizedError.status,
+      {},
     );
   }
 }

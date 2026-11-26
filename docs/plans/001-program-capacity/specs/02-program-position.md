@@ -1,5 +1,5 @@
 <!-- cspell:ignore VARCHAR SMALLINT -->
-**Status:** ⏸ hold · **Version:** unscheduled · **Date:** 2026-11-26 · **Modules:** `src/api/programs`, `src/features/programs`, `src/error-handler`, `database-manager` (landed `Program` model and `local-fixture` seed; no new migration)
+**Status:** ✔️ done · **Version:** unscheduled · **Date:** 2026-11-26 · **Modules:** `src/api/programs`, `src/features/programs`, `src/error-handler`, `database-manager` (landed `Program` model and `local-fixture` seed; no new migration)
 
 # Specification: Program position and availability
 
@@ -199,3 +199,7 @@ None.
 - **AC-6.** No availability cache.
 - **AC-12.** Currency and limit immutability are “no update path”.
 - **AC-13.** Availability returns the stored reserved column, not a live sum.
+
+## Conclusions
+
+Implemented `GET /api/v1/programs/:programId/availability` under `ProgramsModule`. Auth is `AuthGuard`; unknown programs return `PROGRAM_NOT_FOUND` 404; invalid path ids return `DTO_VALIDATION_ERROR` 422. The handler returns the stored `Program` columns (no reservation sum, no Redis). `deriveAvailable` wraps money `subtract` for later writers and is unused by the read. Unit and e2e coverage: fixture body, pending application does not move availability, committed reserved/available update, and no HTTP write route for the limit. OpenAPI and `docs/architecture/api.md` include the route. Specs 03–12 remain on hold.

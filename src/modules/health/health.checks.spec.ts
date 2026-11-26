@@ -175,5 +175,20 @@ describe('HealthChecks', () => {
 
       expect(shutdownHealth.check).toHaveBeenCalled();
     });
+
+    it('runCritical runs database and shutdown checks and does not ping redis', async () => {
+      healthCheckService.check.mockImplementation(async (checks) => {
+        for (const fn of checks as (() => unknown)[]) await fn();
+
+        return { details: {}, status: 'ok' };
+      });
+
+      await service.runCritical();
+
+      expect(dbIndicator.pingCheck).toHaveBeenCalled();
+      expect(shutdownHealth.check).toHaveBeenCalled();
+      expect(redisHealth.pingCheck).not.toHaveBeenCalled();
+      expect(healthCheckService.check.mock.calls[0][0]).toHaveLength(2);
+    });
   });
 });

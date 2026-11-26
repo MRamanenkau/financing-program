@@ -1,5 +1,5 @@
 <!-- cspell:ignore VARCHAR SMALLINT -->
-**Status:** ⏸ hold · **Version:** unscheduled · **Date:** 2026-11-26 · **Modules:** `src/features/invoice-decisions`, `src/features/reservations`, `src/features/programs`, `src/features/treasury-inbox`, `src/error-handler`, `database-manager` (landed columns; no new migration)
+**Status:** ✔️ done · **Version:** unscheduled · **Date:** 2026-11-26 · **Modules:** `src/features/invoice-decisions`, `src/features/reservations`, `src/features/programs`, `src/features/treasury-inbox`, `src/error-handler`, `database-manager` (landed columns; no new migration)
 
 # Specification: Invoice decision application
 
@@ -182,3 +182,7 @@ None.
 - **AC-1.** Insufficient available uses disposition `rejected_insufficient` and application status `rejected`.
 - **AC-2.** Completing release always uses Final release, even when the current env rate differs.
 - **AC-3.** A partial release that converts to zero or to more than outstanding program is rejected and does not move capacity. `pendingReservationId` is cleared on every path that leaves `pending_for_approval`.
+
+## Conclusions
+
+Replaced `UnavailableInvoiceDecisionApplier` with `InvoiceDecisionsService` under `src/features/invoice-decisions`. Apply parses the stored payload, skips an unknown program without a lock, then under `FOR NO KEY UPDATE` matches pending application or release work and writes status, occupancy, reservation outstanding, program reserved/available, and inbox `disposition` / `appliedAt` in one transaction. Conversion uses `FX_RATES` at apply time; same-currency paths do not read it; approval never inserts an outbox letter. Unit coverage: AC-1 through AC-5 outcomes and the lock-first repository path. Concurrent e2e covers AC-6 (one `applied`, one `rejected_insufficient`). Specs 10–12 remain on hold.

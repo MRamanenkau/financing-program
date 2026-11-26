@@ -2,9 +2,9 @@
 
 ## Overview
 
-This repository is a production-grade NestJS REST shell for the financing capacity service: layered architecture, caching, structured logging, observability, error handling, and graceful shutdown. The capacity domain is specified in [../requirements.md](../requirements.md). Its request, response, and data-flow diagram is [../plans/001-program-capacity/architecture.md](../plans/001-program-capacity/architecture.md). That domain is not implemented yet.
+This repository is a production-grade NestJS REST shell for the financing capacity service: layered architecture, caching, structured logging, observability, error handling, and graceful shutdown. The capacity domain is specified in [../requirements.md](../requirements.md). Its request, response, and data-flow diagram is [../plans/001-program-capacity/architecture.md](../plans/001-program-capacity/architecture.md). The authenticated program availability read, application submit, release submit, caller applications list, outbound letter publish, and inbound treasury store are implemented; approval apply is not.
 
-**Stack:** Node.js 26 · NestJS 12 · TypeScript 6 · PostgreSQL 18 · Redis 8 · Prisma 7 · @prometheus-io/client · pino · Sentry
+**Stack:** Node.js 26 · NestJS 12 · TypeScript 6 · PostgreSQL 18 · Redis 8 · Prisma 7 · kafkajs · @prometheus-io/client · pino · Sentry
 
 ---
 
@@ -63,9 +63,16 @@ src/
     version/
   features/          Business logic layer
     users/           Repository + service (email lookup, token issue for login)
+    money/           Integer minor-unit amounts, FX_RATES lookup, half-even conversion
+    programs/        Program availability read from the committed Program row
+    reservations/    Application and release submit (pending rows + outbox letter insert; release submit locks the reservation row, not the program)
+    outbox/          Unsent letter poll and publish to capacity.letters
+    treasury-inbox/  Inbound treasury.inbound consume, store, poison, apply port
+    invoice-decisions/ Canonical invoice_decision reader and apply under program lock
   modules/           Infrastructure modules
     prisma/          PrismaService + connection management
     redis-manager/   Two Redis clients (cache, throttler) + health
+    kafka/           kafkajs producer and consumer (optional brokers)
     health/          Health checks (DB + Redis + shutdown state)
     metrics/         Prometheus metrics (HTTP + database)
     environment/     NODE_ENV helpers (isProduction, isTest, etc.)
@@ -117,6 +124,10 @@ Both clients inherit from `BaseRedisService` (reconnect delay grows by 200 ms pe
 
 Redis stays as platform infrastructure. Program capacity balances must not be stored only in Redis; see [../requirements.md](../requirements.md).
 
+### KafkaModule
+
+Optional kafkajs producer and consumer. `KAFKA_BROKERS` is a comma-separated `host:port` list with no scheme. When empty, the producer, outbox sender, and inbound consumer stay idle; HTTP continues, letters remain unsent, and no treasury offsets are consumed. Kafka is not a readiness dependency. `OutboxModule` polls unsent `"OutboxLetter"` rows every 1000 ms and publishes to `capacity.letters` with key `programId`. `TreasuryInboxModule` consumes `treasury.inbound` in group `financing-program.treasury-inbound`, stores each message once in `"InboxMessage"`, and applies the invoice decision under a program lock before the next record.
+
 ### Health
 
 Three endpoints, all excluded from the global prefix and from throttling:
@@ -157,7 +168,7 @@ Every error is logged via `LoggerService`, counted in `http_errors_total` (statu
 
 ### Authentication
 
-`AuthGuard` is applied per-route with `@UseGuards(AuthGuard)`. Routes decorated with `@Public()` bypass it. The guard reads the `Authorization: Bearer <token>` header and verifies the HS256 signature and expiry through `AuthService.verifyToken` (`AuthModule`, signed with `JWT_SECRET`), then sets `req.userId` from the `sub` claim. `POST /api/v1/auth/login` (`AuthController`, backed by `UsersModule`) is a public login stub that issues tokens for registered emails. `GET /api/v1/me` is the authenticated platform probe that returns the caller id.
+`AuthGuard` is applied per-route with `@UseGuards(AuthGuard)`. Routes decorated with `@Public()` bypass it. The guard reads the `Authorization: Bearer <token>` header and verifies the HS256 signature and expiry through `AuthService.verifyToken` (`AuthModule`, signed with `JWT_SECRET`), then sets `req.userId` from the `sub` claim. `POST /api/v1/auth/login` (`AuthController`, backed by `UsersModule`) is a public login stub that issues tokens for registered emails. `GET /api/v1/me` is the authenticated platform probe that returns the caller id. `GET /api/v1/programs/:programId/availability` (`ProgramsModule`) returns the committed program position.
 
 ### Response envelope
 
@@ -229,7 +240,9 @@ Every log entry includes:
 - `msg` — log message
 - `appName`, `env`, `pid` — process metadata
 
-Sensitive fields automatically redacted (`src/logger/log-redact.ts`): `req.headers.authorization`, `req.headers.cookie`, `req.body.password`, `req.body.email`, `req.body.token`, top-level `password` and `token`.
+Sensitive fields automatically redacted (`src/logger/log-redact.ts`): `req.headers.authorization`, `req.headers.cookie`, `req.body.password`, `req.body.email`, `req.body.token`, `req.body.accessToken`, top-level `password`, `token`, and `accessToken`.
+
+HTTP request logs use the active OpenTelemetry **trace** id (else an incoming `X-Trace-Id`, else a UUID). Kafka handling (inbound record, startup-sweep apply, outbox letter publish) sets the log `traceId` to the active span **id**, or a new id when no span is active. Capacity-change and message-handling lines include `programId`.
 
 ---
 

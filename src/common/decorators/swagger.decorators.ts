@@ -1,7 +1,14 @@
 import type { Type } from '@nestjs/common';
 
 import { applyDecorators } from '@nestjs/common';
-import { ApiBearerAuth, ApiOkResponse, ApiOperation, ApiResponse, getSchemaPath } from '@nestjs/swagger';
+import {
+  ApiBearerAuth,
+  ApiCreatedResponse,
+  ApiOkResponse,
+  ApiOperation,
+  ApiResponse,
+  getSchemaPath,
+} from '@nestjs/swagger';
 
 import type { BaseError } from '../../error-handler/errors/_base.error';
 
@@ -26,18 +33,7 @@ type SwaggerOptions = {
   title: string;
 };
 
-export const ApiOk = (
-  model: Type,
-  { access, description, metaModel, title }: SwaggerOptions,
-): ClassDecorator & MethodDecorator => {
-  const summary = `${title}${access ? ' 🔒' : ''}`;
-
-  const metaSchema = metaModel
-    ? {
-        oneOf: [{ $ref: getSchemaPath(metaModel) }, { type: 'null' }],
-      }
-    : null;
-
+const envelopeAllOf = (model: Type, metaModel?: Type): (ReferenceObject | SchemaObject)[] => {
   const allOf: (ReferenceObject | SchemaObject)[] = [
     {
       properties: {
@@ -46,9 +42,20 @@ export const ApiOk = (
     },
   ];
 
-  if (metaSchema) {
-    allOf.push(metaSchema);
+  if (metaModel) {
+    allOf.push({
+      oneOf: [{ $ref: getSchemaPath(metaModel) }, { type: 'null' }],
+    });
   }
+
+  return allOf;
+};
+
+export const ApiOk = (
+  model: Type,
+  { access, description, metaModel, title }: SwaggerOptions,
+): ClassDecorator & MethodDecorator => {
+  const summary = `${title}${access ? ' 🔒' : ''}`;
 
   return applyDecorators(
     access ? ApiBearerAuth('access-token') : ApiBearerAuth('none'),
@@ -56,7 +63,25 @@ export const ApiOk = (
     ApiOkResponse({
       description,
       schema: {
-        allOf,
+        allOf: envelopeAllOf(model, metaModel),
+      },
+    }),
+  );
+};
+
+export const ApiCreated = (
+  model: Type,
+  { access, description, title }: Omit<SwaggerOptions, 'metaModel'>,
+): ClassDecorator & MethodDecorator => {
+  const summary = `${title}${access ? ' 🔒' : ''}`;
+
+  return applyDecorators(
+    access ? ApiBearerAuth('access-token') : ApiBearerAuth('none'),
+    ApiOperation({ summary }),
+    ApiCreatedResponse({
+      description,
+      schema: {
+        allOf: envelopeAllOf(model),
       },
     }),
   );

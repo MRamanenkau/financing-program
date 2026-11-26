@@ -1,5 +1,5 @@
 <!-- cspell:ignore VARCHAR SMALLINT -->
-**Status:** ⏸ hold · **Version:** unscheduled · **Date:** 2026-11-26 · **Modules:** `src/features/programs`, `src/features/reservations`, `src/features/releases`, `src/features/treasury-inbox`, `src/features/outbox`, `database-manager` (lock and uniqueness notes only; the owner lands the migration)
+**Status:** ✔️ done · **Version:** unscheduled · **Date:** 2026-11-26 · **Modules:** `src/features/programs`, `src/features/reservations`, `src/features/releases`, `src/features/treasury-inbox`, `src/features/outbox`, `database-manager` (lock and uniqueness notes only; the owner lands the migration)
 
 # Specification: Concurrency and transactions
 
@@ -146,3 +146,7 @@ None.
 - **AC-2.** Read Committed isolation.
 - **AC-4.** Lock order program then children for apply; reservation then release for submit.
 - **AC-5.** The idempotency or repayment unique-key loser re-reads the stored snapshot.
+
+## Conclusions
+
+Capacity-changing apply already held `FOR NO KEY UPDATE` on `Program` and skipped an unknown program without that lock. This pass locks `"Reservation"` with `FOR UPDATE` inside release submit before the pending-release check and insert, pins application submit, release submit, and apply to Read Committed, and keeps unique-key losers on the snapshot re-read path. Concurrent e2e covers AC-1 (apply), AC-2 (release submit), and AC-3 (application submit). Specs 11–12 remain on hold.

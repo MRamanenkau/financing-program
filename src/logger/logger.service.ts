@@ -18,6 +18,7 @@ type Message = {
   method?: string;
   msg: string;
   path?: string;
+  programId?: string;
   req?: { body: unknown };
   stack?: string;
 };

@@ -1,0 +1,38 @@
+{
+  "moduleFileExtensions": ["js", "json", "ts"],
+  "rootDir": "../..",
+  "testEnvironment": "node",
+  "testRegex": "capacity-flow\\.e2e-spec\\.ts$",
+  "setupFilesAfterEnv": ["<rootDir>/test/setup/bootstrap.app.ts"],
+  "globalSetup": "<rootDir>/test/setup/setup.flow.global.ts",
+  "globalTeardown": "<rootDir>/test/setup/teardown.flow.global.ts",
+  "transform": {
+    "^.+\\.(t|j)s$": "ts-jest"
+  },
+  "collectCoverageFrom": [
+    "src/**/*.ts",
+    "!src/main.ts",
+    "!src/instrument.ts",
+    "!src/**/*.module.ts",
+    "!src/**/*.spec.ts",
+    "!src/app.setup.ts",
+    "!src/app.swagger.ts",
+    "!src/**/*.config.ts",
+    "!src/**/*.interface.ts",
+    "!src/**/*.enum.ts",
+    "!src/**/*.dto.ts",
+    "!src/**/*.entity.ts",
+    "!src/**/*di.types.ts",
+    "!src/**/*.constants.ts"
+  ],
+  "coverageDirectory": "coverage-e2e",
+  "coverageProvider": "v8",
+  "coverageThreshold": {
+    "global": {
+      "branches": 80,
+      "functions": 80,
+      "lines": 80,
+      "statements": 80
+    }
+  }
+}

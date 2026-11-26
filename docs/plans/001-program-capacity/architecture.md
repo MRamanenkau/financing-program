@@ -261,10 +261,10 @@ There is no HTTP response. A known `messageId` inserts nothing. A payload that i
 
 | Disposition | When | Position |
 | --- | --- | --- |
-| `applied` | `approved` application, available sufficient | Reservation opened, reserved up, available derived |
+| `applied` | `approved` application with sufficient available, or `approved` release that frees capacity | Reserved and available updated |
 | `rejected_insufficient` | `approved` application, available insufficient | Application `rejected`, position unchanged |
-| `rejected` | `decision` is `rejected` | Status `rejected` (or pending release cleared), position unchanged |
-| `skipped` | Not pending, unknown invoice, or redelivery | Unchanged |
+| `rejected` | `decision` is `rejected`, FX failure, or zero conversion | Status `rejected` (or pending release cleared), position unchanged |
+| `skipped` | Unknown program, unknown pending work, not pending, or closed reservation on release approve | Unchanged |
 
 Conversion uses the current `FX_RATES` value for the pair. Same currency uses the invoice amount and stores no rate. A missing or invalid rate rejects the application and leaves the position unchanged. The completing approved release frees the outstanding program balance without converting that last slice again.
 

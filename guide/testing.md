@@ -64,6 +64,13 @@ Tasks performed here include:
 - optionally loading seeds or fixtures
 
 ```shell
+setup.flow.global.ts
+```
+
+Used only by `npm run test:e2e:flow`. Same PostgreSQL and Redis setup as `setup.global.ts`, then starts a Kafka
+container, creates `treasury.inbound` and `capacity.letters`, and sets `KAFKA_BROKERS`.
+
+```shell
 bootstrap.app.ts
 ```
 
@@ -81,6 +88,13 @@ Tasks include:
 - closing open connections
 - shutting down Testcontainers
 - releasing system resources
+
+```shell
+teardown.flow.global.ts
+```
+
+Stops the Kafka container from `setup.flow.global.ts`, then stops PostgreSQL and Redis the same way as
+`teardown.global.ts`.
 
 #### "Could not find a working container runtime strategy"
 
@@ -151,8 +165,8 @@ The e2e suite runs the real application against Testcontainers PostgreSQL and Re
   `X-Forwarded-For` and 200 without it
 - health endpoints, version endpoint, and the OpenAPI contract
 
-Capacity, reservation and release e2e coverage waits for an approved implementation plan against
-[docs/requirements.md](../docs/requirements.md).
+Application submit and list e2e live in `test/applications.e2e-spec.ts`. Release and treasury e2e coverage
+waits for an approved implementation plan against [docs/requirements.md](../docs/requirements.md).
 
 It does not cover:
 

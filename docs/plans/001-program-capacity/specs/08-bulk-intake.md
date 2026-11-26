@@ -1,5 +1,5 @@
 <!-- cspell:ignore VARCHAR SMALLINT -->
-**Status:** ⏸ hold · **Version:** unscheduled · **Date:** 2026-11-25 · **Modules:** `src/features/invoice-decisions`, `src/error-handler`, `database-manager` (landed inbox model; no new migration)
+**Status:** ✔️ done · **Version:** unscheduled · **Date:** 2026-11-26 · **Modules:** `src/features/invoice-decisions`, `src/features/treasury-inbox`, `database-manager` (landed inbox model; no new migration)
 
 # Specification: Invoice decision intake
 
@@ -130,3 +130,7 @@ None.
 ## Agent's calls (to check)
 
 - **AC-1.** `subject` is `application` or `release`; `decision` is `approved` or `rejected`.
+
+## Conclusions
+
+Added `readInvoiceDecision` under `src/features/invoice-decisions` and routed applicable classification through it from `classifyInbound`. Store still uses the single inbox insert from specification 06: one `invoice_decision` per message, duplicates insert nothing, poison for a missing field or wrong type, and extra JSON (including bulk field names) is ignored. Storing does not write program balance columns; apply is specification 09. Agent call AC-1 confirmed by the reader enums.

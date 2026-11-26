@@ -314,6 +314,10 @@ This file is the coverage contract. Writing it does not add the suite. A later s
 
 If a route, table, seed row, consumer, or sender is missing, stop. Record the first missing piece and the assertion or error that showed it in this plan's conclusions. Do not stub the HTTP server, do not insert the application or the letters from the test, and do not change an expected status so a 404 passes.
 
+## Conclusions
+
+2026-11-26: the four test files, `test:e2e:flow`, and the AC-1 ignore pattern are in the tree. `npm run test:e2e:flow` passed (4 tests). Nothing was missing. `kafkajs` was already a production dependency, so it was not moved to `devDependencies`. Setup retries topic creation and joins throwaway group `capacity-flow-e2e-ready` before the app boots; the inbound consumer's `retries: 0` otherwise dies on the broker's first group-coordinator refusal. The outbox `SELECT` uses `"userId"`, the landed column name.
+
 ## Failure recorded by the suite
 
 - An unauthorized availability call returns 401 `USER_IS_NOT_AUTHORIZED` and the three position minors are unchanged inside that test.

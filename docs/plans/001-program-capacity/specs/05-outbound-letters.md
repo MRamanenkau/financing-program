@@ -1,5 +1,5 @@
 <!-- cspell:ignore VARCHAR SMALLINT -->
-**Status:** ⏸ hold · **Version:** unscheduled · **Date:** 2026-11-26 · **Modules:** `src/features/outbox`, `src/modules/kafka`, `database-manager` (proposed model only; the owner lands the migration)
+**Status:** ✔️ done · **Version:** unscheduled · **Date:** 2026-11-26 · **Modules:** `src/features/outbox`, `src/modules/kafka`
 
 # Specification: Outbound letters
 
@@ -151,3 +151,7 @@ None.
 ## Agent's calls (to check)
 
 - **AC-12.** No admin HTTP API for unsent letters.
+
+## Conclusions
+
+Implemented the outbound sender under `OutboxModule` (`letter-payload`, `OutboxRepository`, `OutboxSenderService`) and a kafkajs producer under `KafkaModule`. Application and release submit already insert `"OutboxLetter"` rows; this change publishes them to `capacity.letters` with key `programId`. Empty `KAFKA_BROKERS` leaves the sender idle so HTTP and existing e2e suites stay independent of a broker. Produce uses `acks: -1`, client and producer `retry.retries: 0`, connection timeout 1000 ms, and request timeout 3000 ms. The first broker or mark failure ends that poll; the next poll starts at the oldest unsent row. Unit coverage: AC-1, AC-2, AC-3, AC-5. AC-4 holds because no approval writer creates outbox rows. Specs 06–12 remain on hold.

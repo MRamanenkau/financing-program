@@ -4,7 +4,7 @@
 **ORM:** Prisma 7 (client generated to `database-manager/generated/`)  
 **Schema file:** `database-manager/schema.prisma`
 
-Capacity tables match [../requirements.md](../requirements.md) and [../plans/001-program-capacity/](../plans/001-program-capacity/architecture.md). The baseline migration is `database-manager/migrations/20261125150000_init/`. The capacity HTTP and Kafka modules are not built yet.
+Capacity tables match [../requirements.md](../requirements.md) and [../plans/001-program-capacity/](../plans/001-program-capacity/architecture.md). The baseline migration is `database-manager/migrations/20261125150000_init/`. Application submit and list use these tables; approval apply, releases, and the Kafka publisher are not built yet.
 
 Money is integer minor units (`BigInt`). Currencies are ISO 4217 codes from the closed set EUR, JPY, KWD, USD (`Char(3)`). Rates are the exact `FX_RATES` decimal token (for example `1.08`) or null when no rate was used. There are no floating-point amount columns and no `appliedRevision`.
 
@@ -273,7 +273,7 @@ Foreign keys use `ON DELETE RESTRICT`. Nothing cascades through capacity history
 6. **Application idempotency.** `(userId, idempotencyKey)` primary key.
 7. **Repayment idempotency.** `RepaymentAttempt.repaymentId` primary key.
 
-Amount constructors, the safe-integer cap, the closed currency set, and immutability of program limit and currency stay application rules. They are not database triggers.
+Application rules (not database triggers): amount constructors, the safe-integer cap, the closed currency set, and immutability of program limit and currency. Capacity-changing apply takes `FOR NO KEY UPDATE` on `Program`. Release submit takes `FOR UPDATE` on `Reservation`. Both, and application submit, run at Read Committed.
 
 ---
 

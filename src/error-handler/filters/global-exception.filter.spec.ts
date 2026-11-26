@@ -21,7 +21,7 @@ import type { LoggerService } from '../../logger/logger.service';
 
 import { RequestContext } from '../../logger/context/request-context';
 import { InternalServerError } from '../errors/common.errors';
-import { UserNotFoundError } from '../errors/user.errors';
+import { UserIsNotAuthorizedError, UserNotFoundError } from '../errors/user.errors';
 import { GlobalExceptionFilter } from './global-exception.filter';
 
 jest.mock('../../logger/context/request-context', () => ({
@@ -302,6 +302,19 @@ describe('GlobalExceptionFilter', () => {
 
       const call = (jsonMock.mock.calls as [Record<string, unknown>][])[0][0];
       expect(call.details).toBeDefined();
+    });
+
+    it('includes empty details for USER_IS_NOT_AUTHORIZED', () => {
+      const { host, jsonMock } = makeHost({ route: { path: '/api/me' } });
+
+      filter.catch(new UserIsNotAuthorizedError(), host);
+
+      const call = (jsonMock.mock.calls as [Record<string, unknown>][])[0][0];
+      expect(call).toMatchObject({
+        code: 'USER_IS_NOT_AUTHORIZED',
+        details: {},
+        status: 401,
+      });
     });
 
     it('omits details from response for InternalServerError', () => {

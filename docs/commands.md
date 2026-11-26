@@ -57,6 +57,10 @@ DATABASE_NAME=app
 
 REDIS_HOST=localhost
 REDIS_PORT=6379
+
+# Optional. host:port list, no PLAINTEXT:// prefix. Empty or unset leaves outbox letters unsent
+# and the inbound treasury consumer idle.
+# KAFKA_BROKERS=localhost:9092
 ```
 
 ### 4. Run migrations and generate Prisma client
@@ -92,6 +96,62 @@ npm run token:issue -- <userId>
 ```
 
 Or call `POST /api/v1/auth/login` with a seeded email (for example `user1@example.com`) and use the returned `accessToken`.
+
+### 7. Local capacity sequence
+
+Same-currency walk against the fixture program. Spec: [plans/001-program-capacity/specs/11-local-operations.md](./plans/001-program-capacity/specs/11-local-operations.md). Do not add Kafka to compose.
+
+1. Start PostgreSQL and Redis: `docker compose up -d database cache`. Redis is throttle storage only; it is not the source of limit, reserved, or available.
+2. Start a local Kafka broker at `localhost:9092` with no SASL and no TLS. Set `KAFKA_BROKERS=localhost:9092` (host:port, no `PLAINTEXT://` prefix). A missing `FX_RATES` does not block this sequence.
+3. Apply migrations and seed: `npm run db:init`, `npm run db:seed` (fixture `local-fixture`, seeded users).
+4. Start the service: `npm run start:dev`.
+5. Obtain a token: `POST /api/v1/auth/login` with `{ "email": "user1@example.com" }`. Use `data.accessToken` as `Authorization: Bearer`. The token `sub` is the expected `userId`.
+6. `GET /api/v1/programs/local-fixture/availability` — reserved 0, available 1,000,000,000.
+7. `POST /api/v1/programs/local-fixture/reservations` with header `Idempotency-Key: local-reserve-1` and body `{ "invoiceId": "local-invoice", "amount": { "minor": 10000000, "currency": "USD" } }`. Expect `pending_for_approval`. Availability still reserved 0.
+8. `GET /api/v1/applications` — pending item for `local-invoice` owned by the token user.
+9. Confirm one unsent application letter (or wait for publish):
+
+```sql
+SELECT "id", "kind", "programId", "userId", "publishedAt"
+FROM "OutboxLetter"
+WHERE "programId" = 'local-fixture' AND "publishedAt" IS NULL
+ORDER BY "occurredAt", "id";
+```
+
+10. Publish one `invoice_decision` to `treasury.inbound` with key `local-fixture`:
+
+```json
+{
+  "messageId": "local-decision-1",
+  "programId": "local-fixture",
+  "type": "invoice_decision",
+  "invoiceId": "local-invoice",
+  "decision": "approved",
+  "subject": "application"
+}
+```
+
+11. Poll availability until reserved is 10,000,000 and available is 990,000,000. `GET /api/v1/applications` returns `reservationId` on the approved item. Keep that id from the HTTP body.
+12. `POST /api/v1/reservations/:reservationId/releases` with `{ "repaymentId": "local-repay-1", "intent": "repayment", "amount": { "minor": 10000000, "currency": "USD" } }`. Expect `pending_for_approval`. Availability still holds.
+13. A second release with `repaymentId` `local-repay-2` returns `RELEASE_PENDING`.
+14. Publish the release decision to `treasury.inbound` with key `local-fixture`:
+
+```json
+{
+  "messageId": "local-decision-2",
+  "programId": "local-fixture",
+  "type": "invoice_decision",
+  "invoiceId": "local-invoice",
+  "decision": "approved",
+  "subject": "release",
+  "repaymentId": "local-repay-1"
+}
+```
+
+15. Poll availability until reserved is 0 and available is 1,000,000,000.
+16. Confirm application and release letters on `capacity.letters` or in `"OutboxLetter"`.
+
+`GET /health` reports readiness from PostgreSQL and shutdown drain only. Kafka is not a readiness dependency. Health, metrics, and version stay callable without a token.
 
 ---
 
@@ -144,6 +204,7 @@ Defaults are the code defaults (`.env.local` sets local values for some). Produc
 | `LOG_EXCLUDE_ENDPOINTS`           | `[]`                   | JSON array of routes not logged                   |
 | `OTEL_EXPORTER_OTLP_ENDPOINT`     | —                      | OTLP/HTTP trace endpoint; tracing off when unset  |
 | `HEALTH_CHECK_TRIGGER_MS`         | `15000`                | Min interval between DB pings on /metrics scrapes |
+| `FX_RATES`                        | `""`                   | Optional `BASE/COUNTER:rate` pairs; not required to boot |
 
 ---
 
@@ -183,7 +244,7 @@ npm run test:watch         # Unit tests in watch mode
 npm run test:debug         # Unit tests in band with the Node inspector
 npm run test:e2e           # E2E tests (Testcontainers)
 npm run test:e2e:cov       # E2E with coverage
-# npm run test:e2e:flow    # Specified, not in package.json yet. See the capacity e2e plan.
+npm run test:e2e:flow      # Capacity local-sequence e2e (adds Kafka)
 
 # Tokens
 npm run token:issue -- <userId>   # Sign a JWT for a user id
@@ -213,7 +274,7 @@ Located in `test/`. Use `@testcontainers/postgresql` and `@testcontainers/redis`
 npm run test:e2e
 ```
 
-`npm run test:e2e:flow` is specified as a separate Jest run (`test/setup/jest-flow-e2e.json`) and is not part of `npm run test:e2e`. The script, the Kafka harness, and `test/capacity-flow.e2e-spec.ts` are not in the tree yet. When they are added, the run starts PostgreSQL, Redis, and a Kafka container and walks the pending-approval local sequence. Coverage contract: [docs/plans/001-program-capacity/01-local-sequence-e2e/01-harness-and-coverage.md](./plans/001-program-capacity/01-local-sequence-e2e/01-harness-and-coverage.md).
+`npm run test:e2e:flow` is a separate Jest run (`test/setup/jest-flow-e2e.json`) and is not part of `npm run test:e2e`. It starts PostgreSQL, Redis, and a Kafka container, then runs only `test/capacity-flow.e2e-spec.ts` for the pending-approval local sequence. Coverage contract: [docs/plans/001-program-capacity/01-local-sequence-e2e/01-harness-and-coverage.md](./plans/001-program-capacity/01-local-sequence-e2e/01-harness-and-coverage.md).
 
 ### Coverage
 

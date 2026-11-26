@@ -14,7 +14,7 @@ The sequence follows the 2026-11-25 requirement changes: pending application sub
 
 ## Conclusions
 
-Written 2026-11-24; sequence amended 2026-11-25. The harness and `test/capacity-flow.e2e-spec.ts` are not in the tree. `npm run test:e2e:flow` has not been run, so there is no measured gap yet.
+Written 2026-11-24; sequence amended 2026-11-25. Implemented 2026-11-26. `npm run test:e2e:flow` passed once: 4 tests (3 auth refusals, 1 local sequence). No missing route, table, seed row, consumer, or sender. `kafkajs` stayed in `dependencies` because `src/` already imports it. The harness waits until a throwaway consumer group can join, because the inbound consumer uses `retries: 0` and the Testcontainers broker resets connections for a few seconds after start. The outbox query selects quoted `"userId"`. Run on Node 26.13.1; Node 24.2.0 cannot load the ESM `@nestjs/testing` package.
 
 ## Open questions
 

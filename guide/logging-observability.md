@@ -100,8 +100,10 @@ Using only a userId allows engineers to identify the affected user in the databa
 
 The request logging middleware follows the same rule. The `info` entry carries `method`, `path` (without the query
 string) and the trace ID, and never the request body. Body parsers run before the logging middleware (`useRequestLogging`), so the body is available to it. The body is emitted only at `debug` level, under `req.body`, and
-the pino `redact` configuration (`src/logger/log-redact.ts`) replaces `req.body.password`, `req.body.email` and
-`req.body.token` with `[REDACTED]`. Keep `LOG_LEVEL` at `info` or above in production anyway.
+the pino `redact` configuration (`src/logger/log-redact.ts`) replaces `req.body.password`, `req.body.email`,
+`req.body.token`, and `req.body.accessToken` with `[REDACTED]`, and also redacts `req.headers.authorization`,
+`req.headers.cookie`, and top-level `password`, `token`, and `accessToken`. Keep `LOG_LEVEL` at `info` or above in
+production anyway.
 
 Application logs omit query strings on the request path and redact sensitive body fields through
 `src/logger/log-redact.ts`.
@@ -149,6 +151,10 @@ the log `traceId`. There is a span whenever tracing runs: the OpenTelemetry one 
 Sentry's own when only Sentry is on. Without a span (neither is on) it falls back to an incoming `x-trace-id` header, if
 it is at most 64 letters, digits, `_` or `-` (anything else could forge log lines), then to a random UUID. A log line therefore links straight to its trace: Grafana's Loki datasource has a `traceId` derived field that
 opens the matching trace in Tempo.
+
+Kafka handling is separate from HTTP. For each inbound record, startup-sweep apply, or outbox letter publish, the log
+`traceId` is the active span **id**, or a new id when no span is active. Capacity-change and message-handling lines also
+include `programId`.
 
 ### Coexistence with Sentry
 

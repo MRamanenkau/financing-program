@@ -2,7 +2,7 @@
 
 ## What the project is
 
-A NestJS financing capacity shell: PostgreSQL through Prisma, Redis for cache and rate limiting, and the guide that explains every infrastructure decision (`README.md`). The product domain is program capacity and invoice reservation. That domain is specified in [requirements.md](requirements.md) and is not implemented yet.
+A NestJS financing capacity shell: PostgreSQL through Prisma, Redis for cache and rate limiting, and the guide that explains every infrastructure decision (`README.md`). The product domain is program capacity and invoice reservation. The authenticated program availability read is implemented; applications, releases, and treasury stay specified in [requirements.md](requirements.md) and are not built yet.
 
 - `src/api/` — controllers and DTOs, the transport layer.
 - `src/features/` — business logic: services, repositories, entities, cache keys.

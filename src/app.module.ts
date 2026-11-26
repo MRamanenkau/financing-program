@@ -13,6 +13,8 @@ import { appConfig } from './config/app.config';
 import { authConfig } from './config/auth.config';
 import { databaseConfig } from './config/database.config';
 import { environmentConfig } from './config/environment.config';
+import { fxConfig } from './config/fx.config';
+import { kafkaConfig } from './config/kafka.config';
 import { logConfig } from './config/log.config';
 import { metricsConfig } from './config/metrics.config';
 import { redisConfig } from './config/redis.config';
@@ -20,6 +22,11 @@ import { sentryConfig } from './config/sentry.config';
 import { swaggerConfig } from './config/swagger.config';
 import { throttlerConfig } from './config/throttler.config';
 import { METRICS_ENDPOINT } from './constants/url.constants';
+import { MoneyModule } from './features/money/money.module';
+import { OutboxModule } from './features/outbox/outbox.module';
+import { ProgramsModule } from './features/programs/programs.module';
+import { ReservationsModule } from './features/reservations/reservations.module';
+import { TreasuryInboxModule } from './features/treasury-inbox/treasury-inbox.module';
 import { UsersModule } from './features/users/users.module';
 import { LoggerModule } from './logger/logger.module';
 import { AuthModule } from './modules/auth/auth.module';
@@ -74,6 +81,8 @@ import { VersionModule } from './modules/version/version.module';
         redisConfig,
         databaseConfig,
         environmentConfig,
+        fxConfig,
+        kafkaConfig,
         swaggerConfig,
         metricsConfig,
         sentryConfig,
@@ -88,6 +97,11 @@ import { VersionModule } from './modules/version/version.module';
     RedisManagerModule,
     AuthModule,
     UsersModule,
+    MoneyModule,
+    ProgramsModule,
+    ReservationsModule,
+    OutboxModule,
+    TreasuryInboxModule,
     HealthModule,
     SentryModule,
     VersionModule,

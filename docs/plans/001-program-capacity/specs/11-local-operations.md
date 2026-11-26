@@ -1,10 +1,10 @@
-**Status:** ⏸ hold · **Version:** unscheduled · **Date:** 2026-11-25 · **Modules:** `src/common/guards`, `src/logger`, `src/modules/health`, `docs/commands.md`
+**Status:** ✔️ done · **Version:** unscheduled · **Date:** 2026-11-26 · **Modules:** `src/common/guards`, `src/logger`, `src/modules/health`, `src/features/treasury-inbox`, `src/features/outbox`, `src/features/invoice-decisions`, `docs/commands.md`
 
 # Specification: Auth, local run, and operations
 
 ## Intent
 
-Specify how a developer runs the capacity flows on the existing shell, and the operator-facing rules for authentication, readiness, logging, and querying unsent letters. Authentication stays the current `AuthGuard`, Bearer JWT (HS256), `@Public()` for health, metrics, and version, and `POST /api/v1/auth/login` as the development stub. Plan 003 (OIDC) remains on hold. This document adds no new auth design, no public admin API, and no compose file. It is not permission to build.
+Specify how a developer runs the capacity flows on the existing shell, and the operator-facing rules for authentication, readiness, logging, and querying unsent letters. Authentication stays the current `AuthGuard`, Bearer JWT (HS256), `@Public()` for health, metrics, and version, and `POST /api/v1/auth/login` as the development stub. Plan 003 (OIDC) remains on hold. This document adds no new auth design, no public admin API, and no compose file.
 
 ## Requirements covered
 
@@ -229,3 +229,7 @@ None.
 - **AC-9.** Operator default broker `localhost:9092` without auth.
 - **AC-11.** Kafka handling trace id rule above.
 - **AC-12.** Redis not a balance source.
+
+## Conclusions
+
+Auth stays the existing Bearer `AuthGuard` and public probes. `USER_IS_NOT_AUTHORIZED` always includes `details: {}`. Readiness remains PostgreSQL plus shutdown; Kafka is not a check; Redis is not a balance source. Kafka handling (inbound record, startup sweep, outbox publish) sets log `traceId` to the active span id or a new id, and capacity-change and message-handling lines include `programId`. Tokens and authorization headers stay redacted, including `accessToken`. The local operator sequence is documented in `docs/commands.md`. Spec 12 and the capacity-flow e2e harness remain separate.

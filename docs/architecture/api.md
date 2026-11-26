@@ -95,19 +95,31 @@ The trace id is not part of the body; read it from the `X-Trace-Id` header. For 
 
 ### Error Codes
 
-| Code                     | HTTP          | Description                                                                |
-| ------------------------ | ------------- | -------------------------------------------------------------------------- |
-| `USER_IS_NOT_AUTHORIZED` | 401           | Missing or invalid Bearer token; unknown email on login                    |
-| `DTO_VALIDATION_ERROR`   | 422           | Body, query or path validation failed (also a malformed value in Prisma)   |
-| `DATABASE_ERROR`         | 400, 404, 409 | Mapped Prisma error: 400 invalid value, 404 record not found, 409 conflict |
-| `INTERNAL_ERROR`         | 500           | Unclassified server error, including unmapped Prisma errors                |
-| `BAD_REQUEST`            | 400           | Malformed request (e.g. bad JSON)                                          |
-| `NOT_FOUND`              | 404           | Unknown route                                                              |
-| `PAYLOAD_TOO_LARGE`      | 413           | Request body too large                                                     |
-| `TOO_MANY_REQUESTS`      | 429           | Throttled (keeps `Retry-After`)                                            |
-| `HTTP_EXCEPTION`         | other 4xx     | Any other framework 4xx `HttpException`                                    |
+| Code                       | HTTP          | Description                                                                |
+| -------------------------- | ------------- | -------------------------------------------------------------------------- |
+| `USER_IS_NOT_AUTHORIZED`      | 401           | Missing or invalid Bearer token; unknown email on login                    |
+| `PROGRAM_NOT_FOUND`           | 404           | No `Program` row for the path id                                           |
+| `RESERVATION_NOT_FOUND`       | 404           | No reservation for the path id                                             |
+| `INVOICE_ALREADY_RESERVED`    | 409           | Invoice already has a pending application or open reservation              |
+| `IDEMPOTENCY_KEY_REUSED`      | 409           | Same idempotency key with a different program, invoice, amount, or currency |
+| `HOLD_ALREADY_CLOSED`         | 409           | Reservation is already closed                                              |
+| `RELEASE_PENDING`             | 409           | Another release is still pending for this reservation                      |
+| `REPAYMENT_CONFLICT`          | 409           | Same repayment id with a different reservation, intent, amount, or currency |
+| `DTO_VALIDATION_ERROR`        | 422           | Body, query, path or `Idempotency-Key` validation failed                   |
+| `AMOUNT_NOT_POSITIVE`         | 422           | Submit amount is zero or negative                                          |
+| `CURRENCY_UNSUPPORTED`        | 422           | Currency outside the closed set EUR, JPY, KWD, USD                         |
+| `CURRENCY_MISMATCH`           | 422           | Release currency differs from the reservation invoice currency             |
+| `RELEASE_EXCEEDS_OUTSTANDING` | 422           | Release amount above outstanding invoice (not clamped)                     |
+| `PARTIAL_CANCELLATION`        | 422           | Cancellation below outstanding invoice                                     |
+| `DATABASE_ERROR`              | 400, 404, 409 | Mapped Prisma error: 400 invalid value, 404 record not found, 409 conflict |
+| `INTERNAL_ERROR`              | 500           | Unclassified server error, including unmapped Prisma errors                |
+| `BAD_REQUEST`                 | 400           | Malformed request (e.g. bad JSON)                                          |
+| `NOT_FOUND`                   | 404           | Unknown route                                                              |
+| `PAYLOAD_TOO_LARGE`           | 413           | Request body too large                                                     |
+| `TOO_MANY_REQUESTS`           | 429           | Throttled (keeps `Retry-After`)                                            |
+| `HTTP_EXCEPTION`              | other 4xx     | Any other framework 4xx `HttpException`                                    |
 
-Defined in `ErrorCodes` but not returned by any route today: `USER_NOT_FOUND`, `FORBIDDEN`, `REDIS_ERROR` (only logged when Redis fails to close on shutdown) and `INFRA_FAILURE` (internal `safeExec` errors). A framework 5xx `HttpException` is hidden behind `INTERNAL_ERROR`.
+Defined in `ErrorCodes` but not returned by any route today: `USER_NOT_FOUND`, `FORBIDDEN`, `REDIS_ERROR` (only logged when Redis fails to close on shutdown), and `INFRA_FAILURE` (internal `safeExec` errors). `FX_RATE_MISSING`, `FX_RATE_NOT_POSITIVE`, and `FX_RATE_UNSUPPORTED` are apply-time rejection reasons on invoice decisions, not HTTP statuses. A framework 5xx `HttpException` is hidden behind `INTERNAL_ERROR`.
 
 ---
 
@@ -143,7 +155,7 @@ See [Authentication](#authentication).
 
 #### `GET /api/v1/me` — Caller identity
 
-Returns the user id from the verified Bearer token. Used by auth and throttling e2e tests as the protected-route proof while the capacity API is not implemented.
+Returns the user id from the verified Bearer token. Used by auth and throttling e2e tests as the protected-route proof.
 
 **Response `200`**
 
@@ -156,6 +168,141 @@ Returns the user id from the verified Bearer token. Used by auth and throttling 
 ```
 
 **Errors:** `USER_IS_NOT_AUTHORIZED` 401 · `INTERNAL_ERROR` 500
+
+---
+
+### Programs
+
+> Base path: `/api/v1/programs` · Auth required · Availability read and application submit
+
+---
+
+#### `GET /api/v1/programs/:programId/availability` — Program availability
+
+Returns the committed PostgreSQL position for a program: currency, limit, reserved, and available. Figures are always in the program currency. Pending applications and pending releases are not included. The response has no `appliedRevision` field. There is no HTTP route that updates `limitMinor`.
+
+`programId` is an opaque string of length 1..128 with no ASCII control character and no `/`.
+
+**Response `200`**
+
+```json
+{
+  "data": {
+    "programId": "local-fixture",
+    "currency": "USD",
+    "limit": { "minor": 1000000000, "currency": "USD" },
+    "reserved": { "minor": 0, "currency": "USD" },
+    "available": { "minor": 1000000000, "currency": "USD" }
+  }
+}
+```
+
+**Errors:** `USER_IS_NOT_AUTHORIZED` 401 · `PROGRAM_NOT_FOUND` 404 · `DTO_VALIDATION_ERROR` 422 · `INTERNAL_ERROR` 500
+
+---
+
+#### `POST /api/v1/programs/:programId/reservations` — Submit application
+
+Creates a pending application for the full invoice amount. Does not change `reserved` or `available`. Requires header `Idempotency-Key` (same length and character rules as `programId`). `userId` is taken from the Bearer token `sub`; a body property `userId` or `quote` is refused. Auth and structural failures are not stored under the key; business refusals are. A matching replay returns the original body and HTTP status.
+
+**Request**
+
+```json
+{
+  "invoiceId": "inv-1001",
+  "amount": { "minor": 20000000, "currency": "EUR" }
+}
+```
+
+**Response `201`**
+
+```json
+{
+  "data": {
+    "applicationId": "550e8400-e29b-41d4-a716-446655440000",
+    "programId": "local-fixture",
+    "invoiceId": "inv-1001",
+    "amount": { "minor": 20000000, "currency": "EUR" },
+    "status": "pending_for_approval"
+  }
+}
+```
+
+**Errors:** `USER_IS_NOT_AUTHORIZED` 401 · `DTO_VALIDATION_ERROR` 422 · `CURRENCY_UNSUPPORTED` 422 · `PROGRAM_NOT_FOUND` 404 · `AMOUNT_NOT_POSITIVE` 422 · `INVOICE_ALREADY_RESERVED` 409 · `IDEMPOTENCY_KEY_REUSED` 409 · `INTERNAL_ERROR` 500
+
+---
+
+### Applications
+
+> Base path: `/api/v1/applications` · Auth required · Caller-scoped list only
+
+---
+
+#### `GET /api/v1/applications` — List applications
+
+Returns applications where `userId` equals the token `sub`, ordered by `occurredAt` descending then application id descending. Each item includes `reservationId` (null while pending or rejected; kept after a reservation closes).
+
+**Response `200`**
+
+```json
+{
+  "data": {
+    "items": [
+      {
+        "applicationId": "550e8400-e29b-41d4-a716-446655440000",
+        "programId": "local-fixture",
+        "invoiceId": "inv-1001",
+        "amount": { "minor": 20000000, "currency": "EUR" },
+        "status": "pending_for_approval",
+        "reservationId": null
+      }
+    ]
+  }
+}
+```
+
+**Errors:** `USER_IS_NOT_AUTHORIZED` 401 · `INTERNAL_ERROR` 500
+
+---
+
+### Reservations (releases)
+
+> Base path: `/api/v1/reservations` · Auth required · Release submit against an open reservation
+
+---
+
+#### `POST /api/v1/reservations/:reservationId/releases` — Submit release
+
+Creates a pending release for part or all of an open reservation. Does not change `reserved`, `available`, or outstanding balances. Identified by body `repaymentId` (global, same length and character rules as `programId`). `intent` is `repayment` or `cancellation`. `userId` is taken from the Bearer token `sub`; a body property `userId` or `rate` is refused. Auth and structural failures are not stored under the repayment id; business refusals are, except `RESERVATION_NOT_FOUND`. A matching replay returns the original body and HTTP status. Any caller with a valid token may submit for any reservation id.
+
+**Request**
+
+```json
+{
+  "repaymentId": "repay-1",
+  "intent": "repayment",
+  "amount": { "minor": 10000000, "currency": "EUR" }
+}
+```
+
+**Response `200`**
+
+```json
+{
+  "data": {
+    "releaseId": "7c9e6679-7425-40de-944b-e07fc1f90ae7",
+    "reservationId": "550e8400-e29b-41d4-a716-446655440000",
+    "repaymentId": "repay-1",
+    "intent": "repayment",
+    "programId": "local-fixture",
+    "invoiceId": "inv-1",
+    "amount": { "minor": 10000000, "currency": "EUR" },
+    "status": "pending_for_approval"
+  }
+}
+```
+
+**Errors:** `USER_IS_NOT_AUTHORIZED` 401 · `DTO_VALIDATION_ERROR` 422 · `CURRENCY_UNSUPPORTED` 422 · `RESERVATION_NOT_FOUND` 404 · `HOLD_ALREADY_CLOSED` 409 · `RELEASE_PENDING` 409 · `RELEASE_EXCEEDS_OUTSTANDING` 422 · `PARTIAL_CANCELLATION` 422 · `CURRENCY_MISMATCH` 422 · `AMOUNT_NOT_POSITIVE` 422 · `REPAYMENT_CONFLICT` 409 · `INTERNAL_ERROR` 500
 
 ---
 

@@ -70,5 +70,16 @@ describe('RequestContext', () => {
       expect(inside).toBe('temp');
       expect(RequestContext.getTraceId()).toBe('');
     });
+
+    it('returns the async result and keeps the traceId for the callback', async () => {
+      const result = await RequestContext.runAsync('async-trace', () => {
+        expect(RequestContext.getTraceId()).toBe('async-trace');
+
+        return Promise.resolve(42);
+      });
+
+      expect(result).toBe(42);
+      expect(RequestContext.getTraceId()).toBe('');
+    });
   });
 });

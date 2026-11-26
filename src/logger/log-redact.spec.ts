@@ -28,5 +28,21 @@ describe('logRedact', () => {
         body: { email: '[REDACTED]', password: '[REDACTED]', title: 't', token: '[REDACTED]' },
       });
     });
+
+    it('redacts Authorization headers and accessToken values', () => {
+      const entry = logAndParse({
+        accessToken: 'top-level-jwt',
+        req: {
+          body: { accessToken: 'body-jwt' },
+          headers: { authorization: 'Bearer secret', cookie: 'sid=1' },
+        },
+      });
+
+      expect(entry.accessToken).toBe('[REDACTED]');
+      expect(entry.req).toEqual({
+        body: { accessToken: '[REDACTED]' },
+        headers: { authorization: '[REDACTED]', cookie: '[REDACTED]' },
+      });
+    });
   });
 });

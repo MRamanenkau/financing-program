@@ -3,6 +3,7 @@
   "rootDir": "../..",
   "testEnvironment": "node",
   "testRegex": ".e2e-spec.ts$",
+  "testPathIgnorePatterns": ["capacity-flow.e2e-spec.ts"],
   "setupFilesAfterEnv": ["<rootDir>/test/setup/bootstrap.app.ts"],
   "globalSetup": "<rootDir>/test/setup/setup.global.ts",
   "globalTeardown": "<rootDir>/test/setup/teardown.global.ts",

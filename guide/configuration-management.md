@@ -284,8 +284,10 @@ default.
 | `THROTTLE_LIMIT`                             | `60`                | no              | env, `backend_config.throttle_limit`                                           |
 | `THROTTLE_TTL`                               | `60000`             | no              | env, `backend_config.throttle_ttl`                                             |
 | `OTEL_EXPORTER_OTLP_ENDPOINT`                | unset (tracing off) | no              | env, `backend_config.otel_exporter_otlp_endpoint`, omitted when empty          |
+| `FX_RATES`                                   | `""`                | no              | not set in this change; optional comma-separated `BASE/COUNTER:rate` pairs     |
 
 Sentry sends events only when `SENTRY_ENABLED=true` and `SENTRY_DSN` is non-empty; either one alone keeps it off.
+Missing or empty `FX_RATES` does not stop process start. Cross-currency approval fails only when a needed pair is missing.
 
 ## Database TLS
 

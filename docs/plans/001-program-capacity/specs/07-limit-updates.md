@@ -1,5 +1,5 @@
 <!-- cspell:ignore VARCHAR SMALLINT -->
-**Status:** ⏸ hold · **Version:** unscheduled · **Date:** 2026-11-26 · **Modules:** `src/features/programs`, `database-manager` (proposed model only; the owner lands the migration)
+**Status:** ✔️ done · **Version:** unscheduled · **Date:** 2026-11-26 · **Modules:** `src/features/programs`, `src/features/treasury-inbox`, `database-manager` (fixture seed; no new migration)
 
 # Specification: Fixed program limit
 
@@ -88,3 +88,7 @@ None.
 ## Agent's calls (to check)
 
 - **AC-1.** Fixture/seed is the only program create path in the assessment domain.
+
+## Conclusions
+
+No new HTTP or Kafka contract. Fixed limit and immutable currency remain “no update path”: `ProgramsRepository` only reads, and there is no `limit_update` consumer branch. A `type: limit_update` payload is classified as poison, stored, and acked without apply (`treasury-inbox.service.spec.ts`). `local-fixture` stays at 1,000,000,000 USD minor via the existing seed. Outbound `LetterKind` stays `application` and `release` only. Unknown-program skip (R-2) remains owned by specification 09; the apply port still throws until that spec. Specs 08–12 remain on hold.

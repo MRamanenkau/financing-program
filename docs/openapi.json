@@ -17,6 +17,437 @@
         "tags": ["Metrics"]
       }
     },
+    "/api/v1/programs/{programId}/availability": {
+      "get": {
+        "operationId": "ProgramsController_getAvailability_v1",
+        "parameters": [
+          {
+            "name": "programId",
+            "required": true,
+            "in": "path",
+            "description": "Opaque program identifier. Length 1..128, no ASCII control character, no slash.",
+            "schema": { "minLength": 1, "maxLength": 128, "example": "local-fixture", "type": "string" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Returns the committed program position: currency, limit, reserved, and available. Pending applications and releases are not included.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [{ "properties": { "data": { "$ref": "#/components/schemas/AvailabilityResponseDto" } } }]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "USER_IS_NOT_AUTHORIZED: User is not authorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    { "$ref": "#/components/schemas/ApiErrorDto" },
+                    {
+                      "properties": {
+                        "code": { "example": "USER_IS_NOT_AUTHORIZED" },
+                        "message": { "example": "User is not authorized" },
+                        "status": { "example": 401 }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "PROGRAM_NOT_FOUND: Program not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    { "$ref": "#/components/schemas/ApiErrorDto" },
+                    {
+                      "properties": {
+                        "code": { "example": "PROGRAM_NOT_FOUND" },
+                        "message": { "example": "Program not found" },
+                        "status": { "example": 404 }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "DTO_VALIDATION_ERROR: Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    { "$ref": "#/components/schemas/ApiErrorDto" },
+                    {
+                      "properties": {
+                        "code": { "example": "DTO_VALIDATION_ERROR" },
+                        "message": { "example": "Validation Error" },
+                        "status": { "example": 422 }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "INTERNAL_ERROR: Internal Server Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    { "$ref": "#/components/schemas/ApiErrorDto" },
+                    {
+                      "properties": {
+                        "code": { "example": "INTERNAL_ERROR" },
+                        "message": { "example": "Internal Server Error" },
+                        "status": { "example": 500 }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "security": [{ "access-token": [] }],
+        "summary": "Program availability 🔒",
+        "tags": ["Programs"]
+      }
+    },
+    "/api/v1/programs/{programId}/reservations": {
+      "post": {
+        "operationId": "ReservationsController_submitApplication_v1",
+        "parameters": [
+          {
+            "name": "programId",
+            "required": true,
+            "in": "path",
+            "description": "Opaque program identifier. Length 1..128, no ASCII control character, no slash.",
+            "schema": { "minLength": 1, "maxLength": 128, "example": "local-fixture", "type": "string" }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "Client duplicate key. Length 1..128, no ASCII control character, no slash.",
+            "required": true,
+            "schema": { "type": "string" }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/SubmitApplicationDto" } } }
+        },
+        "responses": {
+          "201": {
+            "description": "Creates a pending application for the full invoice amount. Does not change program reserved or available. Requires Idempotency-Key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    { "properties": { "data": { "$ref": "#/components/schemas/SubmitApplicationResponseDto" } } }
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "USER_IS_NOT_AUTHORIZED: User is not authorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    { "$ref": "#/components/schemas/ApiErrorDto" },
+                    {
+                      "properties": {
+                        "code": { "example": "USER_IS_NOT_AUTHORIZED" },
+                        "message": { "example": "User is not authorized" },
+                        "status": { "example": 401 }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "PROGRAM_NOT_FOUND: Program not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    { "$ref": "#/components/schemas/ApiErrorDto" },
+                    {
+                      "properties": {
+                        "code": { "example": "PROGRAM_NOT_FOUND" },
+                        "message": { "example": "Program not found" },
+                        "status": { "example": 404 }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "INVOICE_ALREADY_RESERVED: Invoice already has a pending application or open reservation\n\nIDEMPOTENCY_KEY_REUSED: Idempotency key was reused with a different request body",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    { "$ref": "#/components/schemas/ApiErrorDto" },
+                    {
+                      "properties": {
+                        "code": { "example": "IDEMPOTENCY_KEY_REUSED" },
+                        "message": { "example": "Idempotency key was reused with a different request body" },
+                        "status": { "example": 409 }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "DTO_VALIDATION_ERROR: Validation Error\n\nCURRENCY_UNSUPPORTED: Currency is not supported\n\nAMOUNT_NOT_POSITIVE: Amount must be greater than zero",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    { "$ref": "#/components/schemas/ApiErrorDto" },
+                    {
+                      "properties": {
+                        "code": { "example": "AMOUNT_NOT_POSITIVE" },
+                        "message": { "example": "Amount must be greater than zero" },
+                        "status": { "example": 422 }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "INTERNAL_ERROR: Internal Server Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    { "$ref": "#/components/schemas/ApiErrorDto" },
+                    {
+                      "properties": {
+                        "code": { "example": "INTERNAL_ERROR" },
+                        "message": { "example": "Internal Server Error" },
+                        "status": { "example": 500 }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "security": [{ "access-token": [] }],
+        "summary": "Submit application 🔒",
+        "tags": ["Reservations"]
+      }
+    },
+    "/api/v1/applications": {
+      "get": {
+        "operationId": "ApplicationsController_listApplications_v1",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Returns the caller's applications, newest first. Each item includes reservationId (null while pending or rejected).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    { "properties": { "data": { "$ref": "#/components/schemas/ApplicationsListResponseDto" } } }
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "USER_IS_NOT_AUTHORIZED: User is not authorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    { "$ref": "#/components/schemas/ApiErrorDto" },
+                    {
+                      "properties": {
+                        "code": { "example": "USER_IS_NOT_AUTHORIZED" },
+                        "message": { "example": "User is not authorized" },
+                        "status": { "example": 401 }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "INTERNAL_ERROR: Internal Server Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    { "$ref": "#/components/schemas/ApiErrorDto" },
+                    {
+                      "properties": {
+                        "code": { "example": "INTERNAL_ERROR" },
+                        "message": { "example": "Internal Server Error" },
+                        "status": { "example": 500 }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "security": [{ "access-token": [] }],
+        "summary": "List applications 🔒",
+        "tags": ["Applications"]
+      }
+    },
+    "/api/v1/reservations/{reservationId}/releases": {
+      "post": {
+        "operationId": "ReleasesController_submitRelease_v1",
+        "parameters": [
+          {
+            "name": "reservationId",
+            "required": true,
+            "in": "path",
+            "description": "Reservation UUID from an approved application.",
+            "schema": { "format": "uuid", "example": "550e8400-e29b-41d4-a716-446655440000", "type": "string" }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/SubmitReleaseDto" } } }
+        },
+        "responses": {
+          "200": {
+            "description": "Creates a pending release for part or all of an open reservation. Does not free capacity. Identified by repaymentId.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [{ "properties": { "data": { "$ref": "#/components/schemas/SubmitReleaseResponseDto" } } }]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "USER_IS_NOT_AUTHORIZED: User is not authorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    { "$ref": "#/components/schemas/ApiErrorDto" },
+                    {
+                      "properties": {
+                        "code": { "example": "USER_IS_NOT_AUTHORIZED" },
+                        "message": { "example": "User is not authorized" },
+                        "status": { "example": 401 }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "RESERVATION_NOT_FOUND: Reservation not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    { "$ref": "#/components/schemas/ApiErrorDto" },
+                    {
+                      "properties": {
+                        "code": { "example": "RESERVATION_NOT_FOUND" },
+                        "message": { "example": "Reservation not found" },
+                        "status": { "example": 404 }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "HOLD_ALREADY_CLOSED: Reservation is already closed\n\nRELEASE_PENDING: Another release is still pending for this reservation\n\nREPAYMENT_CONFLICT: Repayment id was reused with a different request body",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    { "$ref": "#/components/schemas/ApiErrorDto" },
+                    {
+                      "properties": {
+                        "code": { "example": "REPAYMENT_CONFLICT" },
+                        "message": { "example": "Repayment id was reused with a different request body" },
+                        "status": { "example": 409 }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "DTO_VALIDATION_ERROR: Validation Error\n\nCURRENCY_UNSUPPORTED: Currency is not supported\n\nRELEASE_EXCEEDS_OUTSTANDING: Release amount exceeds the outstanding invoice balance\n\nPARTIAL_CANCELLATION: Cancellation must equal the outstanding invoice amount\n\nCURRENCY_MISMATCH: Release currency differs from the reservation invoice currency\n\nAMOUNT_NOT_POSITIVE: Amount must be greater than zero",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    { "$ref": "#/components/schemas/ApiErrorDto" },
+                    {
+                      "properties": {
+                        "code": { "example": "AMOUNT_NOT_POSITIVE" },
+                        "message": { "example": "Amount must be greater than zero" },
+                        "status": { "example": 422 }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "INTERNAL_ERROR: Internal Server Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    { "$ref": "#/components/schemas/ApiErrorDto" },
+                    {
+                      "properties": {
+                        "code": { "example": "INTERNAL_ERROR" },
+                        "message": { "example": "Internal Server Error" },
+                        "status": { "example": 500 }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "security": [{ "access-token": [] }],
+        "summary": "Submit release 🔒",
+        "tags": ["Reservations"]
+      }
+    },
     "/health/deps": {
       "get": {
         "operationId": "HealthController_deps",
@@ -457,7 +888,7 @@
   },
   "info": {
     "title": "Financing Capacity API",
-    "description": "Program capacity shell for invoice reservation. Capacity endpoints are specified and not implemented yet.",
+    "description": "Program capacity shell for invoice reservation. Availability, application submit, applications list, and release submit are live; treasury apply and Kafka remain specified and not implemented yet.",
     "version": "0.0.1",
     "contact": {}
   },
@@ -466,6 +897,54 @@
   "components": {
     "securitySchemes": { "access-token": { "scheme": "bearer", "bearerFormat": "JWT", "type": "http" } },
     "schemas": {
+      "AmountRequestDto": {
+        "type": "object",
+        "properties": {
+          "currency": { "type": "string", "example": "EUR", "maxLength": 3, "minLength": 3 },
+          "minor": {
+            "type": "number",
+            "description": "Integer minor units. Zero and negative are business refusals; non-integers fail validation.",
+            "example": 20000000,
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991
+          }
+        },
+        "required": ["currency", "minor"]
+      },
+      "SubmitApplicationDto": {
+        "type": "object",
+        "properties": {
+          "amount": { "$ref": "#/components/schemas/AmountRequestDto" },
+          "invoiceId": {
+            "type": "string",
+            "description": "Opaque invoice identifier. Length 1..128, no ASCII control character, no slash.",
+            "example": "inv-1001",
+            "maxLength": 128,
+            "minLength": 1
+          }
+        },
+        "required": ["amount", "invoiceId"]
+      },
+      "SubmitReleaseDto": {
+        "type": "object",
+        "properties": {
+          "amount": { "$ref": "#/components/schemas/AmountRequestDto" },
+          "intent": {
+            "type": "string",
+            "description": "Release intent. Cancellation must equal the outstanding invoice amount.",
+            "enum": ["repayment", "cancellation"],
+            "example": "repayment"
+          },
+          "repaymentId": {
+            "type": "string",
+            "description": "Opaque repayment identifier. Length 1..128, no ASCII control character, no slash.",
+            "example": "repay-1",
+            "maxLength": 128,
+            "minLength": 1
+          }
+        },
+        "required": ["amount", "intent", "repaymentId"]
+      },
       "LoginDto": {
         "type": "object",
         "properties": { "email": { "type": "string", "example": "user1@example.com", "maxLength": 254 } },

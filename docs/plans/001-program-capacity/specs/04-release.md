@@ -1,5 +1,5 @@
 <!-- cspell:ignore VARCHAR SMALLINT -->
-**Status:** ⏸ hold · **Version:** unscheduled · **Date:** 2026-11-26 · **Modules:** `src/api/reservations`, `src/features/reservations`, `src/error-handler`, `database-manager` (proposed model only; the owner lands the migration)
+**Status:** ✔️ done · **Version:** unscheduled · **Date:** 2026-11-26 · **Modules:** `src/api/reservations`, `src/features/reservations`, `src/error-handler`, `database-manager`
 
 # Specification: Release submit
 
@@ -140,7 +140,7 @@ Response `200`:
 | Code | HTTP | When | Position |
 | --- | --- | --- | --- |
 | `USER_IS_NOT_AUTHORIZED` | 401 | Missing or bad token. | Unchanged |
-| `DTO_VALIDATION_ERROR` | 400 | Structural validation, including a non-integer amount, forbidden rate or userId. Not stored. | Unchanged |
+| `DTO_VALIDATION_ERROR` | 422 | Structural validation, including a non-integer amount, forbidden rate or userId. Not stored. | Aligned to live API (422) |
 | `CURRENCY_UNSUPPORTED` | 422 | Currency outside the closed set. Not stored. | Unchanged |
 | `RESERVATION_NOT_FOUND` | 404 | Unknown reservation. | Unchanged |
 | `HOLD_ALREADY_CLOSED` | 409 | Reservation already closed. | Unchanged |
@@ -179,3 +179,7 @@ None.
 - **AC-1.** `intent` is `repayment` or `cancellation` on one request shape. Success is HTTP 200.
 - **AC-4.** Repayment id length and character rules match specification 02’s program id, and the id is unique across reservations.
 - **AC-5.** `CURRENCY_MISMATCH` is stored. `RESERVATION_NOT_FOUND` is not.
+
+## Conclusions
+
+Implemented `POST /api/v1/reservations/:reservationId/releases` under `ReservationsModule` (`ReleasesController`, `ReleasesService`, `ReleasesRepository`). Submit writes a pending `Release` with `pendingReservationId`, a release `OutboxLetter`, and a `RepaymentAttempt` snapshot in one transaction without changing program reserved/available or reservation outstanding. Auth and structural failures (including `CURRENCY_UNSUPPORTED` and `DTO_VALIDATION_ERROR` 422) are not stored; business refusals are replayable except `RESERVATION_NOT_FOUND`. Unique conflicts re-read the snapshot or store `RELEASE_PENDING` and are not 500s. Unit and e2e coverage: AC-1 through AC-5. OpenAPI and `docs/architecture/api.md` include the route. Specs 05–12 remain on hold; approval apply and Kafka stay unbuilt.

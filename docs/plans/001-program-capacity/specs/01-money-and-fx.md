@@ -1,11 +1,11 @@
 <!-- cspell:ignore VARCHAR SMALLINT -->
-**Status:** ⏸ hold · **Version:** unscheduled · **Date:** 2026-11-26 · **Modules:** `src/features/money`, `src/error-handler`, config (`FX_RATES`)
+**Status:** 🔨 in progress · **Version:** unscheduled · **Date:** 2026-11-26 · **Modules:** `src/features/money`, `src/error-handler`, config (`FX_RATES`)
 
 # Specification: Money and FX
 
 ## Intent
 
-Define money as integer minor units plus an ISO 4217 currency, currency exponents, configured FX rates from the environment, half-even conversion into the program currency, and the final-release rule that returns the remaining program-currency balance without converting again. Later application, release, and decision specifications call these operations. This document adds no HTTP route and no Kafka topic. It is not permission to build.
+Define money as integer minor units plus an ISO 4217 currency, currency exponents, configured FX rates from the environment, half-even conversion into the program currency, and the final-release rule that returns the remaining program-currency balance without converting again. Later application, release, and decision specifications call these operations. This document adds no HTTP route and no Kafka topic.
 
 ## Requirements covered
 

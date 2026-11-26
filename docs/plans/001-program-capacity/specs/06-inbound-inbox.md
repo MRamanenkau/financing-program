@@ -1,5 +1,5 @@
 <!-- cspell:ignore VARCHAR SMALLINT -->
-**Status:** ⏸ hold · **Version:** unscheduled · **Date:** 2026-11-26 · **Modules:** `src/features/treasury-inbox`, `src/modules/kafka`, `src/error-handler`, proposed `database-manager` models (no migration file)
+**Status:** ✔️ done · **Version:** unscheduled · **Date:** 2026-11-26 · **Modules:** `src/features/treasury-inbox`, `src/modules/kafka`
 
 # Specification: Inbound inbox
 
@@ -137,3 +137,7 @@ None.
 
 - **AC-1.** Consumer group id is `financing-program.treasury-inbound`.
 - **AC-2.** Poison ids and the `{ "raw" }` payload are as in Consume step 4. A key that disagrees with body `programId` is poison.
+
+## Conclusions
+
+Implemented the inbound path under `TreasuryInboxModule` (`classify-inbound`, `InboxRepository`, `TreasuryInboxService`, `TreasuryInboxConsumer`) and a kafkajs consumer under `KafkaModule`. Topic is `treasury.inbound`, group id `financing-program.treasury-inbound`. Decode follows Consume steps 3–5: poison for non-JSON (stored as `{ "raw" }` truncated at 8192 bytes), unknown type, missing or bad fields, and key/`programId` mismatch; synthetic ids use `poison:<topic>:<partition>:<offset>` (last 128 characters). Ack is only after the store commit; duplicates and poison ack without apply. A new applicable row is applied before the next record; apply uses `INVOICE_DECISION_APPLIER`, which throws until specification 09 replaces it, and on that failure the consumer pauses the topic without redelivering the already-acked offset. Startup sweeps `appliedAt` null and `poison` false in store order before subscribe. Empty `KAFKA_BROKERS` leaves the consumer idle. Unit coverage: AC-1 through AC-6. Specs 07–12 remain on hold.

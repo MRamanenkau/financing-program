@@ -39,6 +39,7 @@
     "test:debug": "cross-env NODE_ENV=test node --experimental-vm-modules --inspect-brk -r tsconfig-paths/register -r ts-node/register node_modules/.bin/jest --runInBand",
     "test:e2e": "cross-env NODE_ENV=test NODE_OPTIONS=\"$NODE_OPTIONS --experimental-vm-modules\" jest --config test/setup/jest-e2e.json --runInBand",
     "test:e2e:cov": "cross-env NODE_ENV=test NODE_OPTIONS=\"$NODE_OPTIONS --experimental-vm-modules\" jest --config test/setup/jest-e2e.json --runInBand --coverage",
+    "test:e2e:flow": "cross-env NODE_ENV=test NODE_OPTIONS=\"$NODE_OPTIONS --experimental-vm-modules\" jest --config test/setup/jest-flow-e2e.json --runInBand",
     "test:watch": "cross-env NODE_ENV=test NODE_OPTIONS=\"$NODE_OPTIONS --experimental-vm-modules\" jest --watch",
     "token:issue": "tsx ./scripts/issue-token.ts"
   },
@@ -110,6 +111,7 @@
     "express-http-context": "2.0.1",
     "helmet": "8.3.0",
     "ioredis": "6.0.0",
+    "kafkajs": "2.2.4",
     "pino": "10.4.0",
     "pino-pretty": "13.2.0",
     "prisma": "7.10.1",
@@ -125,6 +127,7 @@
     "@nestjs/cli": "12.0.11",
     "@nestjs/schematics": "12.0.12",
     "@nestjs/testing": "12.3.3",
+    "@testcontainers/kafka": "12.2.1",
     "@testcontainers/postgresql": "12.2.1",
     "@testcontainers/redis": "12.2.1",
     "@types/compression": "1.8.1",
