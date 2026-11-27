@@ -9,7 +9,7 @@ import {
 } from '../../../../common/validators/external-id';
 import { AmountRequestDto } from './amount-request.dto';
 
-export const RELEASE_INTENTS = ['repayment', 'cancellation'] as const;
+const RELEASE_INTENTS = ['repayment', 'cancellation'] as const;
 
 export type ReleaseIntentValue = (typeof RELEASE_INTENTS)[number];
 

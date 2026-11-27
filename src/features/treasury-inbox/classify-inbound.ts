@@ -6,15 +6,6 @@ export { INVOICE_DECISION_TYPE } from '../invoice-decisions/invoice-decision';
 export const POISON_RAW_MAX_BYTES = 8192;
 export const UNKNOWN_ID = 'unknown';
 
-export type ApplicableInbound = {
-  readonly kind: 'applicable';
-  readonly messageId: string;
-  readonly payload: Record<string, unknown>;
-  readonly poison: false;
-  readonly programId: string;
-  readonly type: typeof INVOICE_DECISION_TYPE;
-};
-
 export type ClassifiedInbound = ApplicableInbound | PoisonInbound;
 
 export type ClassifyInboundInput = {
@@ -25,7 +16,16 @@ export type ClassifyInboundInput = {
   readonly value: null | string;
 };
 
-export type PoisonInbound = {
+type ApplicableInbound = {
+  readonly kind: 'applicable';
+  readonly messageId: string;
+  readonly payload: Record<string, unknown>;
+  readonly poison: false;
+  readonly programId: string;
+  readonly type: typeof INVOICE_DECISION_TYPE;
+};
+
+type PoisonInbound = {
   readonly kind: 'poison';
   readonly messageId: string;
   readonly payload: unknown;

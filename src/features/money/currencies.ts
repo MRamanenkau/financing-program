@@ -1,4 +1,4 @@
-export const CURRENCIES = ['EUR', 'JPY', 'KWD', 'USD'] as const;
+const CURRENCIES = ['EUR', 'JPY', 'KWD', 'USD'] as const;
 
 export type Currency = (typeof CURRENCIES)[number];
 

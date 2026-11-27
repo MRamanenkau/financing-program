@@ -3,7 +3,6 @@ import { Injectable } from '@nestjs/common';
 import type { ErrorCodes } from '../../error-handler/constants/error.codes';
 import type {
   RefusalSnapshotBody,
-  ReleaseIntent,
   RepaymentFingerprint,
   RepaymentSnapshotRow,
   SubmitReleaseCommand,
@@ -201,5 +200,3 @@ function toRefusalSnapshot(error: BaseError<unknown>): RefusalSnapshotBody {
     status: error.status,
   };
 }
-
-export type { ReleaseIntent };

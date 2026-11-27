@@ -3,7 +3,9 @@ import type { OutboxLetter } from '../../../database-manager/generated/client';
 import { LetterKind } from '../../../database-manager/generated/client';
 import { AMOUNT_MAX_MINOR, isCurrency } from '../money/currencies';
 
-export type ApplicationLetterPayload = {
+export type LetterPayload = ApplicationLetterPayload | ReleaseLetterPayload;
+
+type ApplicationLetterPayload = {
   readonly applicationId: string;
   readonly causeId: string;
   readonly id: string;
@@ -15,14 +17,12 @@ export type ApplicationLetterPayload = {
   readonly userId: string;
 };
 
-export type LetterInvoiceAmount = {
+type LetterInvoiceAmount = {
   readonly currency: string;
   readonly minor: number;
 };
 
-export type LetterPayload = ApplicationLetterPayload | ReleaseLetterPayload;
-
-export type ReleaseLetterPayload = {
+type ReleaseLetterPayload = {
   readonly causeId: string;
   readonly id: string;
   readonly invoiceAmount: LetterInvoiceAmount;

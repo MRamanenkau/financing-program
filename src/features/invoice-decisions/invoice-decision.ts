@@ -11,9 +11,9 @@ export type InvoiceDecision = {
   readonly subject: InvoiceDecisionSubject;
   readonly type: typeof INVOICE_DECISION_TYPE;
 };
-export type InvoiceDecisionSubject = 'application' | 'release';
-
 export type InvoiceDecisionVerdict = 'approved' | 'rejected';
+
+type InvoiceDecisionSubject = 'application' | 'release';
 
 export function readInvoiceDecision(body: unknown): InvoiceDecision | undefined {
   if (!isPlainObject(body)) {
