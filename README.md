@@ -98,3 +98,4 @@ The script builds the app image and checks Prometheus, Grafana, Loki, Tempo and 
 
 - Identity provider and password management: the API verifies signed tokens and ships a login stub, see [Security](guide/security.md)
 - Cursor pagination: prefer offset pagination with `count(*)` while lists stay small, see [Performance](guide/performance.md)
+- Updating dependencies: out of scope for `npm audit`; the release check is `npm audit --omit=dev --audit-level=high`, see [Code Quality](guide/code-quality.md)
