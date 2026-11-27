@@ -1,0 +1,19 @@
+meta {
+  name: Dependencies
+  type: http
+  seq: 3
+}
+
+get {
+  url: {{baseUrl}}/health/deps
+  body: none
+  auth: none
+}
+
+assert {
+  res.status: eq 200
+}
+
+docs {
+  Public dependency health (PostgreSQL + Redis). Monitoring only. No auth, no envelope.
+}

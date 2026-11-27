@@ -13,6 +13,7 @@ Commands for working with the project. How to add code is in [architecture/patte
 | Docker     | any       | For local infra                        |
 | PostgreSQL | 18        | Or via Docker Compose                  |
 | Redis      | 8         | Or via Docker Compose                  |
+| Kafka      | 7.6.1     | Via Docker Compose (`cp-kafka`)        |
 
 The Docker image uses Node.js 26.13.0, the current LTS (`node:26.13.0-alpine` in the `Dockerfile`). Local development on Node 24.15 or newer still works.
 
@@ -32,40 +33,46 @@ npm run db:generate
 ### 2. Start infrastructure
 
 ```bash
-docker compose up -d database cache
+docker compose up -d database kafka
 ```
 
 This starts:
 
 - PostgreSQL on `localhost:5332`
-- Redis on `localhost:6379`
+- Kafka on `localhost:9092` (no SASL/TLS); `kafka-init` creates `treasury.inbound` and `capacity.letters`
+
+Redis is optional (`docker compose up -d cache`): host port `6380` (container `6379`). Rate limiting falls back to an in-process map when it is down.
 
 `docker-compose.yml` falls back to `DATABASE_USER=user`, `DATABASE_PASSWORD=user`, `DATABASE_NAME=app` (the `.env.local` values) and treats `.env` as optional, so this works on a clean clone. Set the variables in `.env` to override them.
 
 ### 3. Configure environment
 
-The app reads `.env` and `.env.local`; a variable set in `.env` wins over `.env.local`. `.env.local` holds non-secret defaults only; put secrets (e.g. `DATABASE_PASSWORD`) in `.env`. Neither file is copied into the Docker image: in production, env comes from the ECS task definition / Secrets Manager.
+The app reads `.env` and `.env.local`; a variable set in `.env` wins over `.env.local`. `.env.local` holds non-secret defaults only (including `DATABASE_PORT=5332` and `KAFKA_BROKERS=localhost:9092`); put secrets (e.g. `JWT_SECRET`, `DATABASE_PASSWORD`) in `.env`. Neither file is copied into the Docker image: in production, env comes from the ECS task definition / Secrets Manager.
 
 Key variables to verify:
 
 ```env
 DATABASE_HOST=localhost
-DATABASE_PORT=5332       # Docker-mapped port
+DATABASE_PORT=5332       # Docker-mapped port (.env.local)
 DATABASE_USER=user
 DATABASE_PASSWORD=user
 DATABASE_NAME=app
 
 REDIS_HOST=localhost
-REDIS_PORT=6379
+REDIS_PORT=6380       # Compose host map; containers use cache:6379
 
-# Optional. host:port list, no PLAINTEXT:// prefix. Empty or unset leaves outbox letters unsent
-# and the inbound treasury consumer idle.
-# KAFKA_BROKERS=localhost:9092
+# host:port list, no PLAINTEXT:// prefix. Set in .env.local for the compose broker.
+# Empty or unset leaves outbox letters unsent and the inbound treasury consumer idle.
+KAFKA_BROKERS=localhost:9092
 ```
 
 ### 4. Run migrations and generate Prisma client
 
-On a clean clone, create `.env` with `DATABASE_PORT=5332` first: `.env.local` points at 5432, the compose database is mapped to 5332.
+On a clean clone, create `.env` with `JWT_SECRET` (32+ chars) and optionally `KAFKA_BROKERS=localhost:9092` (already in `.env.local`):
+
+```bash
+printf 'JWT_SECRET=%s\nKAFKA_BROKERS=localhost:9092\n' "$(openssl rand -hex 32)" >> .env
+```
 
 ```bash
 npm run db:init
@@ -97,12 +104,16 @@ npm run token:issue -- <userId>
 
 Or call `POST /api/v1/auth/login` with a seeded email (for example `user1@example.com`) and use the returned `accessToken`.
 
-### 7. Local capacity sequence
+### 7. Bruno CLI collection
 
-Same-currency walk against the fixture program. Spec: [plans/001-program-capacity/specs/11-local-operations.md](./plans/001-program-capacity/specs/11-local-operations.md). Do not add Kafka to compose.
+A file-based collection lives in `bruno/`. Run it with `npx` (no desktop app): see [bruno/README.md](../bruno/README.md). Requires a seeded database and `npm run start:dev`.
 
-1. Start PostgreSQL and Redis: `docker compose up -d database cache`. Redis is throttle storage only; it is not the source of limit, reserved, or available.
-2. Start a local Kafka broker at `localhost:9092` with no SASL and no TLS. Set `KAFKA_BROKERS=localhost:9092` (host:port, no `PLAINTEXT://` prefix). A missing `FX_RATES` does not block this sequence.
+### 8. Local capacity sequence
+
+Same-currency walk against the fixture program. Spec: [plans/001-program-capacity/specs/11-local-operations.md](./plans/001-program-capacity/specs/11-local-operations.md).
+
+1. Start PostgreSQL and Kafka: `docker compose up -d database kafka`. Redis is optional throttle storage only; it is not the source of limit, reserved, or available. Kafka has no SASL and no TLS; `kafka-init` creates `treasury.inbound` and `capacity.letters`.
+2. Confirm `KAFKA_BROKERS=localhost:9092` (host:port, no `PLAINTEXT://` prefix) from `.env.local` or `.env`. A missing `FX_RATES` does not block this sequence.
 3. Apply migrations and seed: `npm run db:init`, `npm run db:seed` (fixture `local-fixture`, seeded users).
 4. Start the service: `npm run start:dev`.
 5. Obtain a token: `POST /api/v1/auth/login` with `{ "email": "user1@example.com" }`. Use `data.accessToken` as `Authorization: Bearer`. The token `sub` is the expected `userId`.
@@ -189,9 +200,10 @@ Defaults are the code defaults (`.env.local` sets local values for some). Produc
 | `DATABASE_CONNECT_TIMEOUT_MS`     | `5000`                 | Pool connection timeout                           |
 | `DATABASE_STATEMENT_TIMEOUT_MS`   | `5000`                 | Postgres `statement_timeout` per query            |
 | `REDIS_HOST`                      | `localhost`            | Redis host                                        |
-| `REDIS_PORT`                      | `6379`                 | Redis port                                        |
+| `REDIS_PORT`                      | `6379`                 | Redis port (`.env.local` / Compose host map: `6380`) |
 | `REDIS_TLS`                       | `false`                | `true`/`false` only; TLS with Node's default CAs  |
 | `REDIS_PASSWORD`                  | —                      | Optional AUTH token (warns if TLS on in prod)     |
+| `KAFKA_BROKERS`                   | `""`                   | Comma-separated `host:port` list; empty idles Kafka |
 | `THROTTLE_TTL`                    | `60000`                | Rate-limit window in milliseconds                 |
 | `THROTTLE_LIMIT`                  | `60`                   | Max requests per window (per user, else per IP)   |
 | `THROTTLE_ENABLED`                | `true`                 | Set `false` to disable rate limiting              |
@@ -328,17 +340,18 @@ The image build is described in [architecture/overview.md](architecture/overview
 docker compose down                 # volumes are kept
 ```
 
-Starts: app · PostgreSQL · Redis · Prometheus · Grafana · Loki · Promtail · Tempo, all on the `backend` network.
+Starts: app · PostgreSQL · Redis · Kafka · Prometheus · Grafana · Loki · Promtail · Tempo, all on the `backend` network.
 Migrate and seed the compose database first (`npm run db:migration:deploy && npm run db:seed`): the script logs in as
 `user1@example.com`.
 
 - Grafana: `http://localhost:3001` (admin/admin), 3 provisioned dashboards
 - Prometheus: `http://localhost:9090`, job `nestjs-app`, alert rules from `observability/prometheus/alerts.yml`
 - Tempo: `http://localhost:3200`; Loki: `http://localhost:3100`
+- Kafka: host `localhost:9092`, containers `kafka:29092`; topics `treasury.inbound` and `capacity.letters`
 
-The `production` service overrides `DATABASE_HOST`, `DATABASE_PORT`, `REDIS_HOST`, `LOG_PRETTY=false` and
-`OTEL_EXPORTER_OTLP_ENDPOINT` via compose `environment:`. `JWT_SECRET` falls back to the non-secret
-`local-dev-only-jwt-secret-0123456789` when `.env` does not set it.
+The `production` service overrides `DATABASE_HOST`, `DATABASE_PORT`, `REDIS_HOST`, `KAFKA_BROKERS=kafka:29092`,
+`LOG_PRETTY=false` and `OTEL_EXPORTER_OTLP_ENDPOINT` via compose `environment:`. `JWT_SECRET` falls back to the
+non-secret `local-dev-only-jwt-secret-0123456789` when `.env` does not set it.
 
 Check alert rules after editing: `docker run --rm --entrypoint promtool -v "$PWD/observability/prometheus:/etc/prometheus:ro" prom/prometheus:v3.5.0 check rules /etc/prometheus/alerts.yml`.
 

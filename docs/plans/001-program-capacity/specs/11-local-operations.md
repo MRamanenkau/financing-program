@@ -111,8 +111,8 @@ Every row in this table requires a valid Bearer token.
 
 Described as an operator sequence. This document does not write a compose file.
 
-1. Start PostgreSQL and Redis with the existing local stack (`docker compose up -d database cache`). Redis is platform throttling storage only; it is not a source of limit, reserved, or available.
-2. Start a local Kafka broker reachable at `localhost:9092` with no SASL and no TLS. This is a local exception (NFR-19).
+1. Start PostgreSQL and Kafka with the local stack (`docker compose up -d database kafka`). Redis is optional platform throttling storage only; it is not a source of limit, reserved, or available. `kafka-init` creates `treasury.inbound` and `capacity.letters`.
+2. Use the Compose Kafka broker at `localhost:9092` with no SASL and no TLS (`KAFKA_BROKERS=localhost:9092`). This is a local exception (NFR-19).
 3. Apply migrations and seed (`npm run db:init`, `npm run db:seed`) so the fixture program and seeded users exist. Same-currency local sequence does not require `FX_RATES`. A missing `FX_RATES` does not stop the process.
 4. Start the service (`npm run start:dev`).
 5. Obtain a token (`POST /api/v1/auth/login` with `user1@example.com`). Keep the token `sub` as the expected `userId`.

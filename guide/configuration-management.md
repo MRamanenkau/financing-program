@@ -29,14 +29,15 @@ The configuration system is built around two main files - `.env.local`, `.env`
 Characteristics:
 
 - contains the environment variables the application needs, except `JWT_SECRET`
-- configured for running the application locally once `JWT_SECRET` is set in `.env` (the README quick start appends it)
+- includes the Compose Kafka host address as `KAFKA_BROKERS=localhost:9092` (not a secret)
+- configured for running the application locally once `JWT_SECRET` is set in `.env` (the README quick start appends it with `KAFKA_BROKERS`)
 - does not contain sensitive secrets
 - committed to the repository
 
 Because this file is versioned, it acts as living documentation for all configuration variables required by the
 application.
 
-`.env` - this file is used for local overrides.
+`.env` - this file is used for local overrides and secrets.
 
 Sometimes developers need to change specific configuration values locally. For example:
 
@@ -46,13 +47,14 @@ Sometimes developers need to change specific configuration values locally. For e
 
 Instead of modifying `.env.local`, developers can override values in `.env`.
 
-Example scenario:
-
-A developer needs to override the database port locally.
+Example scenario (README getting started):
 
 ```dotenv
-DATABASE_PORT=5332
+JWT_SECRET=<openssl rand -hex 32>
+KAFKA_BROKERS=localhost:9092
 ```
+
+`DATABASE_PORT=5332` is already set in `.env.local` for the Compose database host port.
 
 Key properties:
 

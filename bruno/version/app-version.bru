@@ -1,0 +1,19 @@
+meta {
+  name: App version
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{baseUrl}}/api/version
+  body: none
+  auth: none
+}
+
+assert {
+  res.status: eq 200
+}
+
+docs {
+  Unversioned route under the API prefix. Public, enveloped.
+}

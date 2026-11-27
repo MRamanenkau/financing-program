@@ -1,0 +1,31 @@
+meta {
+  name: Submit release
+  type: http
+  seq: 1
+}
+
+post {
+  url: {{baseUrl}}/api/v1/reservations/{{reservationId}}/releases
+  body: json
+  auth: inherit
+}
+
+body:json {
+  {
+    "repaymentId": "{{repaymentId}}",
+    "intent": "repayment",
+    "amount": {
+      "minor": 10000000,
+      "currency": "USD"
+    }
+  }
+}
+
+docs {
+  Creates a pending release against an open reservation. Does not free capacity.
+  Requires Login and a reservationId from an approved application.
+
+  Fill reservationId in the Local environment, or run List applications after
+  an inbound application approval so the script sets it. Default repaymentId
+  is local-repay-1. Not part of an all-green folder run without Kafka/approval.
+}

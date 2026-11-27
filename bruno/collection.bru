@@ -1,0 +1,22 @@
+headers {
+  Content-Type: application/json
+  Accept: application/json
+}
+
+auth {
+  mode: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+docs {
+  Local HTTP collection for the financing capacity shell (CLI via npx).
+
+  Prerequisites: `npm run db:seed`, `npm run start:dev`.
+  See README.md. Run Login first (or include auth/ in the same bru run),
+  then the capacity requests. Submit release needs a reservation id from an
+  approved application (Kafka inbound decision) — fill `reservationId` or run
+  List applications after approval.
+}

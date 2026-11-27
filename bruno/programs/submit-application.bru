@@ -1,0 +1,37 @@
+meta {
+  name: Submit application
+  type: http
+  seq: 2
+}
+
+post {
+  url: {{baseUrl}}/api/v1/programs/{{programId}}/reservations
+  body: json
+  auth: inherit
+}
+
+headers {
+  Idempotency-Key: {{idempotencyKey}}
+}
+
+body:json {
+  {
+    "invoiceId": "{{invoiceId}}",
+    "amount": {
+      "minor": 10000000,
+      "currency": "USD"
+    }
+  }
+}
+
+assert {
+  res.status: eq 201
+}
+
+docs {
+  Creates a pending application for the full invoice amount. Does not change
+  reserved or available. Requires Login and header Idempotency-Key.
+
+  Local sequence defaults: invoice local-invoice, 10000000 USD minor,
+  key local-reserve-1. A matching replay returns the stored response (200 or 201).
+}

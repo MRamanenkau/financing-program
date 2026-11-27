@@ -1,0 +1,16 @@
+meta {
+  name: Prometheus
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{baseUrl}}/metrics
+  body: none
+  auth: none
+}
+
+docs {
+  Prometheus text scrape. No auth, no envelope. Local only when not behind an ALB
+  (X-Forwarded-For present returns 404).
+}

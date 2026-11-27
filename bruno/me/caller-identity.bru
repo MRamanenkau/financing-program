@@ -1,0 +1,20 @@
+meta {
+  name: Caller identity
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{baseUrl}}/api/v1/me
+  body: none
+  auth: inherit
+}
+
+assert {
+  res.status: eq 200
+}
+
+docs {
+  Protected probe. Returns the user id from the Bearer token sub.
+  Requires Login first.
+}

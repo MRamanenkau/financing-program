@@ -24,6 +24,6 @@ npm run start:dev
 
 `docker compose up -d database` starts `financing-program-postgres` on `127.0.0.1:5332`. Inside the container Postgres listens on `5432`. Prisma on the host must print `localhost:5332`. If it prints `5432`, `.env` is overriding `DATABASE_PORT`.
 
-Do not start the `cache` service when something else already listens on `6379`. The API keeps serving: cache calls miss and rate limiting uses an in-process map. `GET /health` stays up. `GET /health/deps` returns 503 because the Redis ping fails.
+Compose maps Redis to `127.0.0.1:6380` (container still listens on `6379`). If Redis is down, the API keeps serving: cache calls miss and rate limiting uses an in-process map. `GET /health` stays up. `GET /health/deps` returns 503 because the Redis ping fails.
 
 The API is at http://localhost:3000. Swagger is at http://localhost:3000/docs. Log in as a seeded user (`user1@example.com`) via `POST /api/v1/auth/login`, or sign a token with `npm run token:issue -- <userId>`.

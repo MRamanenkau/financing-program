@@ -2,7 +2,7 @@
 
 ## Overview
 
-This repository is a production-grade NestJS REST shell for the financing capacity service: layered architecture, caching, structured logging, observability, error handling, and graceful shutdown. The capacity domain is specified in [../requirements.md](../requirements.md). Its request, response, and data-flow diagram is [../plans/001-program-capacity/architecture.md](../plans/001-program-capacity/architecture.md). The authenticated program availability read, application submit, release submit, caller applications list, outbound letter publish, and inbound treasury store are implemented; approval apply is not.
+This repository is a production-grade NestJS REST shell for the financing capacity service: layered architecture, caching, structured logging, observability, error handling, and graceful shutdown. The capacity domain is specified in [../requirements.md](../requirements.md). Its request, response, and data-flow diagram is [../plans/001-program-capacity/architecture.md](../plans/001-program-capacity/architecture.md). Program availability, application submit and list, release submit, outbound letter publish, inbound treasury store, and invoice-decision apply are implemented.
 
 **Stack:** Node.js 26 · NestJS 12 · TypeScript 6 · PostgreSQL 18 · Redis 8 · Prisma 7 · kafkajs · @prometheus-io/client · pino · Sentry
 
@@ -126,7 +126,7 @@ Redis stays as platform infrastructure. Program capacity balances must not be st
 
 ### KafkaModule
 
-Optional kafkajs producer and consumer. `KAFKA_BROKERS` is a comma-separated `host:port` list with no scheme. When empty, the producer, outbox sender, and inbound consumer stay idle; HTTP continues, letters remain unsent, and no treasury offsets are consumed. Kafka is not a readiness dependency. `OutboxModule` polls unsent `"OutboxLetter"` rows every 1000 ms and publishes to `capacity.letters` with key `programId`. `TreasuryInboxModule` consumes `treasury.inbound` in group `financing-program.treasury-inbound`, stores each message once in `"InboxMessage"`, and applies the invoice decision under a program lock before the next record.
+Optional kafkajs producer and consumer. `KAFKA_BROKERS` is a comma-separated `host:port` list with no scheme. When empty, the producer, outbox sender, and inbound consumer stay idle; HTTP continues, letters remain unsent, and no treasury offsets are consumed. Kafka is not a readiness dependency. Local Compose runs a single-node broker (`confluentinc/cp-kafka:7.6.1`) with host listener `localhost:9092` and internal listener `kafka:29092`; `kafka-init` creates `treasury.inbound` and `capacity.letters`. The `production` service overrides `KAFKA_BROKERS` to `kafka:29092`. `OutboxModule` polls unsent `"OutboxLetter"` rows every 1000 ms and publishes to `capacity.letters` with key `programId`. `TreasuryInboxModule` consumes `treasury.inbound` in group `financing-program.treasury-inbound`, stores each message once in `"InboxMessage"`, and applies the invoice decision under a program lock before the next record.
 
 ### Health
 
@@ -202,10 +202,12 @@ Every error is logged via `LoggerService`, counted in `http_errors_total` (statu
 | Loki       | 3100 | Log aggregation                  |
 | Promtail   | 9080 | Reads Docker logs, ships to Loki |
 | Tempo      | 3200 | Trace storage (OTLP on 4318)     |
+| Kafka      | 9092 | Local broker (host); `kafka:29092` inside the network |
 
 All services share one `backend` network. Configs live in `observability/` (`prometheus/prometheus.yml` + `alerts.yml`,
 `grafana/datasources.yml` + `dashboards.yml`, `loki/`, `promtail/`, `tempo/`, `dashboards/*.json`); image tags are
-pinned to the terraform monitoring host versions. `scripts/verify-observability.sh` checks the stack end to end.
+pinned to the terraform monitoring host versions. Kafka is the Compose `kafka` service with topics from `kafka-init`.
+`scripts/verify-observability.sh` checks the stack end to end.
 
 Tracing: `src/tracing.ts` (`startTracing`, called from `src/instrument.ts`) starts the OpenTelemetry `NodeSDK` only when
 `OTEL_EXPORTER_OTLP_ENDPOINT` is set; it then owns tracing, exports to Tempo and, with Sentry active, to Sentry over OTLP,

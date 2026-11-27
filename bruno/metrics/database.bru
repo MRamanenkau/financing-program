@@ -1,0 +1,15 @@
+meta {
+  name: Database
+  type: http
+  seq: 2
+}
+
+get {
+  url: {{baseUrl}}/metrics/database
+  body: none
+  auth: none
+}
+
+docs {
+  Slowest statements from pg_stat_statements as JSON. No auth, no envelope.
+}

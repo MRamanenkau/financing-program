@@ -203,21 +203,21 @@ The stack consists of the following components:
 ## Running the Stack Locally
 
 `docker-compose.yml` runs the app together with the full stack on one `backend` network. All images are pinned
-(Prometheus `v3.5.0`, Grafana `12.2.0`, Loki and Promtail `3.5.0`, Tempo `2.8.2`).
+(Prometheus `v3.5.0`, Grafana `12.2.0`, Loki and Promtail `3.5.0`, Tempo `2.8.2`, Kafka `confluentinc/cp-kafka:7.6.1`).
 
 ```shell
 npm run db:generate                              # clean clone only; also needs .env, see README Getting started
-docker compose up -d database cache
-npm run db:migration:deploy && npm run db:seed   # once, needs DATABASE_PORT=5332 in .env, against the compose database on localhost:5332
+docker compose up -d database kafka              # kafka-init creates treasury.inbound and capacity.letters
+npm run db:migration:deploy && npm run db:seed   # once, against the compose database on localhost:5332 (.env.local)
 ./scripts/verify-observability.sh                # builds and starts everything, then checks it end to end
 docker compose down                              # stop the stack, volumes are kept
 ```
 
 The `production` container reads `.env.local` and `.env` through `env_file`, and compose `environment:` overrides
 what must differ inside the network: `DATABASE_HOST=database`, `DATABASE_PORT=5432`, `REDIS_HOST=cache`,
-`OTEL_EXPORTER_OTLP_ENDPOINT=http://tempo:4318` and `LOG_PRETTY=false` (JSON lines, so Promtail and the Loki trace
-link can parse them). `JWT_SECRET` falls back to the non-secret value `local-dev-only-jwt-secret-0123456789` when it
-is not set in the shell or in `.env`; never use that value outside a laptop.
+`KAFKA_BROKERS=kafka:29092`, `OTEL_EXPORTER_OTLP_ENDPOINT=http://tempo:4318` and `LOG_PRETTY=false` (JSON lines, so
+Promtail and the Loki trace link can parse them). `JWT_SECRET` falls back to the non-secret value
+`local-dev-only-jwt-secret-0123456789` when it is not set in the shell or in `.env`; never use that value outside a laptop.
 
 | Service    | URL                     | Notes                                                         |
 | ---------- | ----------------------- | ------------------------------------------------------------- |
@@ -226,6 +226,7 @@ is not set in the shell or in `.env`; never use that value outside a laptop.
 | Prometheus | `http://localhost:9090` | Scrapes `production:3000/metrics` as job `nestjs-app`, alerts |
 | Loki       | `http://localhost:3100` | Logs shipped by Promtail from the Docker socket               |
 | Tempo      | `http://localhost:3200` | Traces over OTLP HTTP on `tempo:4318` (network only)          |
+| Kafka      | `localhost:9092`        | Host listener; containers use `kafka:29092`                   |
 
 `scripts/verify-observability.sh` (needs `curl` and `jq`) asserts, in order: `/health` is 200, login with a seeded user
 works, 50 authenticated requests to `/api/v1/me` return at least one 200 (the per-user throttler answers the rest

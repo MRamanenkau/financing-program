@@ -1,0 +1,34 @@
+meta {
+  name: Login
+  type: http
+  seq: 1
+}
+
+post {
+  url: {{baseUrl}}/api/v1/auth/login
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "email": "{{email}}"
+  }
+}
+
+script:post-response {
+  const body = res.getBody();
+  if (body && body.data && body.data.accessToken) {
+    bru.setVar("accessToken", body.data.accessToken);
+  }
+}
+
+assert {
+  res.status: eq 200
+}
+
+docs {
+  Development login stub. Uses seeded email (default user1@example.com).
+  Stores data.accessToken as a runtime variable for protected requests.
+  Run this before any capacity route. Throttled to 5 requests per minute.
+}

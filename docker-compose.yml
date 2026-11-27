@@ -18,6 +18,8 @@ services:
       DATABASE_PORT: 5432
       REDIS_HOST: cache
       REDIS_PORT: 6379
+      # Internal listener; overrides host KAFKA_BROKERS from .env / .env.local.
+      KAFKA_BROKERS: kafka:29092
       # JSON logs so Promtail and the Loki traceId derived field can parse them.
       LOG_PRETTY: 'false'
       OTEL_EXPORTER_OTLP_ENDPOINT: http://tempo:4318
@@ -30,6 +32,8 @@ services:
         condition: service_healthy
       cache:
         condition: service_healthy
+      kafka-init:
+        condition: service_completed_successfully
       tempo:
         condition: service_started
     networks:
@@ -72,7 +76,8 @@ services:
     image: redis:8.6-alpine
     restart: always
     ports:
-      - '127.0.0.1:6379:6379'
+      # Host 6380 avoids clash with other local Redis on 6379; containers still use cache:6379.
+      - '127.0.0.1:6380:6379'
     volumes:
       - cache:/data
     healthcheck:
@@ -82,6 +87,56 @@ services:
       retries: 10
     networks:
       - backend
+
+  kafka:
+    image: confluentinc/cp-kafka:7.6.1
+    container_name: financing-program-kafka
+    hostname: kafka
+    ports:
+      - '127.0.0.1:9092:9092'
+    environment:
+      CLUSTER_ID: MkU3OEVBNTcwNTJENDM2Qk
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:29093
+      KAFKA_LISTENERS: PLAINTEXT://kafka:29092,CONTROLLER://kafka:29093,PLAINTEXT_HOST://0.0.0.0:9092
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:29092,PLAINTEXT_HOST://localhost:9092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT,PLAINTEXT_HOST:PLAINTEXT
+      KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: 'false'
+      KAFKA_LOG_DIRS: /var/lib/kafka/data
+    volumes:
+      - kafka-data:/var/lib/kafka/data
+    healthcheck:
+      test: ['CMD', 'kafka-broker-api-versions', '--bootstrap-server', 'kafka:29092']
+      interval: 10s
+      timeout: 10s
+      retries: 10
+      start_period: 40s
+    networks:
+      - backend
+    restart: unless-stopped
+
+  kafka-init:
+    image: confluentinc/cp-kafka:7.6.1
+    container_name: financing-program-kafka-init
+    depends_on:
+      kafka:
+        condition: service_healthy
+    entrypoint: ['/bin/bash', '-c']
+    command:
+      - |
+        set -euo pipefail
+        kafka-topics --bootstrap-server kafka:29092 --create --if-not-exists --topic treasury.inbound --partitions 1 --replication-factor 1
+        kafka-topics --bootstrap-server kafka:29092 --create --if-not-exists --topic capacity.letters --partitions 1 --replication-factor 1
+        kafka-topics --bootstrap-server kafka:29092 --list
+    networks:
+      - backend
+    restart: 'no'
 
   prometheus:
     image: prom/prometheus:v3.5.0
@@ -167,4 +222,5 @@ volumes:
   tempo-data:
   database:
   cache:
+  kafka-data:
     driver: local

@@ -1,0 +1,20 @@
+meta {
+  name: Availability
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{baseUrl}}/api/v1/programs/{{programId}}/availability
+  body: none
+  auth: inherit
+}
+
+assert {
+  res.status: eq 200
+}
+
+docs {
+  Committed program position (currency, limit, reserved, available).
+  Fixture default: programId local-fixture. Requires Login first.
+}

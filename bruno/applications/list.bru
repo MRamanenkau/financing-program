@@ -1,0 +1,33 @@
+meta {
+  name: List applications
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{baseUrl}}/api/v1/applications
+  body: none
+  auth: inherit
+}
+
+script:post-response {
+  const body = res.getBody();
+  const items = body && body.data && body.data.items;
+  if (!Array.isArray(items)) {
+    return;
+  }
+  const withReservation = items.find((item) => item && item.reservationId);
+  if (withReservation && withReservation.reservationId) {
+    bru.setVar("reservationId", withReservation.reservationId);
+  }
+}
+
+assert {
+  res.status: eq 200
+}
+
+docs {
+  Caller's applications, newest first. Requires Login first.
+  When an item has reservationId (after inbound approval), stores it as a
+  runtime variable for Submit release.
+}

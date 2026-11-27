@@ -20,6 +20,11 @@ lerna-debug.log*
 /coverage-e2e
 /.nyc_output
 
+# Bruno CLI reports (may contain tokens)
+/bruno/results.json
+/bruno/results.html
+/bruno/results.xml
+
 # IDEs and editors
 /.idea
 .project
